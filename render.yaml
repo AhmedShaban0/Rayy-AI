@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: rayy-ai-api
+    env: docker
+    plan: free
+    healthCheckPath: /api/health
