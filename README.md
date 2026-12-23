@@ -74,6 +74,10 @@ Agriculture consumes over **80% of Egypt's freshwater resources**, yet most smal
 
 ## 3. System Architecture & How Prediction Works
 
+<p align="center">
+  <img src="docs/banners/rayy_ai_prediction_flow.png" alt="From Satellite Pixels to Irrigation Decisions — Rayy AI Prediction Flow" width="100%" />
+</p>
+
 ```mermaid
 flowchart LR
     subgraph S0["Stage 0 · Satellite & Weather Ingestion"]
@@ -257,22 +261,9 @@ Every satellite pass is converted into an actionable 3-tier decision protected b
 
 ## 8. Rayy AI Full-Stack Web Platform & API
 
-<table>
-  <tr>
-    <td width="33%">
-      <img src="web/public/images/hero-nile-fields.jpg" alt="Nile Delta Satellite View" />
-      <p align="center"><em>Cinematic Landing Page & Regional Overview</em></p>
-    </td>
-    <td width="33%">
-      <img src="web/public/images/feature-satellite-scan.jpg" alt="Satellite Parcel Boundaries" />
-      <p align="center"><em>Field Boundaries Map, Time Slider & Draw-Your-Field</em></p>
-    </td>
-    <td width="33%">
-      <img src="web/public/images/feature-farmer-mobile.jpg" alt="Farmer Mobile Workflow" />
-      <p align="center"><em>Farmer Mode (Arabic RTL) & WhatsApp Alerts</em></p>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/banners/rayy_ai_platform_mockup.png" alt="Rayy AI Satellite Stress Map & Arabic Farmer Alerts" width="100%" />
+</p>
 
 ### Platform Pages & User Experience
 - **Animated Brand Splash & Role Onboarding:** 60fps vector motion-graphics logo reveal followed by **Farmer Mode** vs. **Agronomist Pro Mode** selection (with distinct role watermarks and tailored views).
