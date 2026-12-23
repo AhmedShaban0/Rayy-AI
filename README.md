@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="web/public/logo/rayy_ai_logo_dark.svg" alt="Rayy AI Logo" height="84" />
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="web/public/logo/rayy_ai_logo_dark.svg" />
+    <source media="(prefers-color-scheme: dark)" srcset="web/public/logo/rayy_ai_logo_white.svg" />
+    <img src="web/public/logo/rayy_ai_logo_white.svg" alt="Rayy AI Logo" height="86" />
+  </picture>
 </p>
 
 <h1 align="center">Rayy AI — When Will the Field Get Thirsty?</h1>
@@ -68,7 +72,11 @@ Agriculture consumes over **80% of Egypt's freshwater resources**, yet most smal
 
 ---
 
-## 3. System Architecture
+## 3. System Architecture & How Prediction Works
+
+<p align="center">
+  <img src="docs/banners/rayy_ai_how_prediction_works.png" alt="How Rayy AI Predicts Water Stress" width="100%" />
+</p>
 
 ```mermaid
 flowchart LR
@@ -237,6 +245,10 @@ We engineer **38 strictly causal features** (red-edge `NDRE`, daily moisture rat
 ---
 
 ## 7. Alerting Engine, Causal Harvest Guard & FAO-56 Advisory
+
+<p align="center">
+  <img src="docs/banners/rayy_ai_decision_engine.png" alt="Rayy AI Smart Alerting, Harvest Guard & Water Savings" width="100%" />
+</p>
 
 Every satellite pass is converted into an actionable 3-tier decision protected by a **strictly causal (past-only) senescence/harvest guard**:
 
