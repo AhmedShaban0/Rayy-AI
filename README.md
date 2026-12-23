@@ -38,7 +38,7 @@
 - [7. Alerting Engine, Causal Harvest Guard & FAO-56 Advisory](#7-alerting-engine-causal-harvest-guard--fao-56-advisory)
 - [8. Rayy AI Full-Stack Web Platform & API](#8-rayy-ai-full-stack-web-platform--api)
 - [9. Quickstart & CLI Reference](#9-quickstart--cli-reference)
-- [10. Project Structure & Task Status](#10-project-structure--task-status)
+- [10. Project Structure](#10-project-structure)
 
 ---
 
@@ -144,8 +144,8 @@ Different crops exhibit distinct seasonal spectral trajectories in **NDVI** (can
 
 ### Key Findings
 - **In-Region Classification (Grouped 5-Fold CV, zero field leakage):** `HistGradientBoosting` trained on rich phenological curve features achieves **`~0.945` Macro F1**.
-- **Cross-Region Spatial Transfer (Task 6 — Farida):** Direct zero-shot transfer drops sharply on **Mallawi (`0.570`)** due to climate, phenology timing, and crop-mix domain shift between the Delta and Middle Egypt.
-- **Shift-Aware Daumé III FEDA Calibration (Task 7):** Augmenting feature space into shared + domain-specific components with adaptive shrinkage boosts accuracy dramatically using just **20% target-region labels**:
+- **Cross-Region Spatial Transfer:** Direct zero-shot transfer drops sharply on **Mallawi (`0.570`)** due to climate, phenology timing, and crop-mix domain shift between the Delta and Middle Egypt.
+- **Shift-Aware Daumé III FEDA Calibration:** Augmenting feature space into shared + domain-specific components with adaptive shrinkage boosts accuracy dramatically using just **20% target-region labels**:
   - **Mallawi (MLL):** `0.570 → 0.874` (**`+30.4%`**)
   - **Side Ghazi (SGZ):** `0.856 → 0.904` (**`+4.7%`**)
   - **Zankalon (ZAN):** **`0.832`** (Balanced Accuracy **`0.872`**)
@@ -164,7 +164,7 @@ Different crops exhibit distinct seasonal spectral trajectories in **NDVI** (can
   <tr>
     <td width="50%">
       <img src="outputs/figures/transfer/transfer_matrix.png" alt="Spatial Transfer Matrix" />
-      <p align="center"><em>Cross-region spatial transfer matrix (Task 6 — Farida)</em></p>
+      <p align="center"><em>Cross-region spatial transfer matrix across Egyptian agro-zones</em></p>
     </td>
     <td width="50%">
       <img src="outputs/figures/transfer/temporal_drop.png" alt="Temporal Transfer Drop" />
@@ -265,22 +265,9 @@ Every satellite pass is converted into an actionable 3-tier decision protected b
 
 ## 8. Rayy AI Full-Stack Web Platform & API
 
-<table>
-  <tr>
-    <td width="33%">
-      <img src="web/public/images/hero-nile-fields.jpg" alt="Nile Delta Satellite View" />
-      <p align="center"><em>Cinematic Landing Page & Regional Overview</em></p>
-    </td>
-    <td width="33%">
-      <img src="web/public/images/feature-satellite-scan.jpg" alt="Satellite Parcel Boundaries" />
-      <p align="center"><em>Field Boundaries Map, Time Slider & Draw-Your-Field</em></p>
-    </td>
-    <td width="33%">
-      <img src="web/public/images/feature-farmer-mobile.jpg" alt="Farmer Mobile Workflow" />
-      <p align="center"><em>Farmer Mode (Arabic RTL) & WhatsApp Alerts</em></p>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/banners/rayy_ai_platform_showcase.png" alt="Rayy AI Full-Stack Web Platform Experience" width="100%" />
+</p>
 
 ### Platform Pages & User Experience
 - **Animated Brand Splash & Role Onboarding:** 60fps vector motion-graphics logo reveal followed by **Farmer Mode** vs. **Agronomist Pro Mode** selection (with distinct role watermarks and tailored views).
@@ -329,13 +316,13 @@ cd web && npm run dev
 
 ### Run ML Pipeline, CLI Inference & Automated Tests
 ```bash
-# Rebuild ΔNDMI forecast pairs & baselines (Task 8)
+# Rebuild ΔNDMI forecast pairs & baselines
 python src/forecasting/build_forecast_pairs.py
 
-# Train Past-Only ΔNDMI Ensemble & Event Classifier (Task 9)
+# Train Past-Only ΔNDMI Ensemble & Event Classifier
 python src/forecasting/train_ndmi_forecaster.py
 
-# Run Alerting Engine self-test & threshold sweep (Task 10)
+# Run Alerting Engine self-test & threshold sweep
 python src/forecasting/alerting_engine.py selftest
 python src/forecasting/alerting_engine.py sweep
 
@@ -352,7 +339,7 @@ python -m unittest discover -s tests -v
 
 ---
 
-## 10. Project Structure & Task Status
+## 10. Project Structure
 
 ```text
 Rayy-AI/
@@ -372,29 +359,15 @@ Rayy-AI/
 │   ├── config.py              # Centralized filesystem paths
 │   ├── predict.py             # End-to-end Stage 1 -> Stage 2 inference CLI
 │   ├── ingestion/             # Stage 0: WaPOR sampling, Sentinel-2 & weather ingest
-│   ├── classification/        # Stage 1: EDA, classifiers, transfer eval (Farida), Shift-Aware FEDA
+│   ├── classification/        # Stage 1: EDA, classifiers, transfer evaluation, Shift-Aware FEDA
 │   └── forecasting/           # Stage 2: pairs, ensemble forecaster, alerting engine, advanced analytics
 ├── models/                    # Trained models (crop_model.joblib, forecast_model.joblib, conformal_quantiles.json)
 ├── data/processed/            # Canonical feature tables & 50,759 forecast pairs
-├── notebooks/                 # Numbered Jupyter notebooks (00 master -> 06 transfer eval)
+├── notebooks/                 # Interactive analysis & master project notebooks
 ├── outputs/                   # Publication figures & evaluation tables partitioned by stage
 ├── docs/
-│   ├── banners/               # Custom Rayy AI Hero Poster & Data Sources Infographic
-│   ├── deliverables/          # Arabic explainer PDF (v7)
-│   └── reports/               # Task 4–10 technical reports & alert rules
+│   ├── banners/               # Custom Rayy AI Hero Poster, Data Sources, Pipeline & Platform Infographics
+│   ├── deliverables/          # Arabic explainer PDF
+│   └── reports/               # Technical reports & alert calibration docs
 └── tests/                     # Automated pipeline & analytics unit tests (12/12 passing)
 ```
-
-| Task | Scope | Status | Primary Location |
-| :---: | :--- | :---: | :--- |
-| **1** | WaPOR sampling, Sentinel-2 & weather merge | Done | `src/ingestion/`, `notebooks/01_data_merging.ipynb` |
-| **2** | Base-9 seasonal curve features | Done | `notebooks/02_curve_features_base9.ipynb` |
-| **3** | Rich phenological feature engineering | Done | `notebooks/03_rich_feature_engineering.ipynb` |
-| **4** | EDA & preprocessing documentation | Done | `src/classification/eda_and_docs.py`, `docs/reports/task4_*.md` |
-| **5** | Crop classification models | Done | `src/classification/train_classifiers.py` |
-| **6** | Spatial & temporal transfer evaluation (**Farida**) | Done | `src/classification/eval_spatial_temporal.py`, `docs/reports/task6_findings.md` |
-| **7** | Shift-Aware FEDA few-shot domain adaptation | Done | `src/classification/fewshot_domain_adaptation.py` |
-| **8** | ΔNDMI forecast pairs & baselines | Done | `src/forecasting/build_forecast_pairs.py` |
-| **9** | Past-Only ΔNDMI Ensemble & Event Classifier | Done | `src/forecasting/train_ndmi_forecaster.py` |
-| **10** | Alerting engine, Causal Harvest Guard, Conformal & TreeSHAP | Done | `src/forecasting/alerting_engine.py`, `diagnostics_and_uncertainty.py` |
-| **11** | Advanced Analytics + FastAPI + Rayy AI Full-Stack Web App | Done | `src/forecasting/advanced_analytics.py`, `api/`, `web/` |
