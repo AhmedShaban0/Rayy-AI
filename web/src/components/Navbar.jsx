@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Globe, Moon, Sun, Menu, X, UserCheck, Microscope } from 'lucide-react';
+import { Globe, Moon, Sun, Menu, X, UserCheck, Microscope, Github } from 'lucide-react';
 
 export default function Navbar({ lang, setLang, theme, setTheme, mode, setMode }) {
   const { pathname } = useLocation();
@@ -90,6 +90,18 @@ export default function Navbar({ lang, setLang, theme, setTheme, mode, setMode }
               {isAr ? 'المهندس' : 'Engineer'}
             </button>
           </div>
+
+          <a
+            href="https://github.com/AhmedShaban0/Rayy-AI"
+            target="_blank"
+            rel="noreferrer"
+            className="p-2 rounded-full border hover:opacity-85 flex items-center justify-center"
+            style={{ borderColor: 'var(--border-subtle)' }}
+            title="GitHub Repository — AhmedShaban0/Rayy-AI"
+            aria-label="GitHub Repository"
+          >
+            <Github size={15} />
+          </a>
 
           <button
             onClick={() => setLang((l) => (l === 'ar' ? 'en' : 'ar'))}

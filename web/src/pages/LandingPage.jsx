@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   MessageCircle,
   Satellite,
+  Github,
 } from 'lucide-react';
 import AnimatedRayyIcon from '../components/AnimatedRayyIcon';
 
@@ -328,8 +329,18 @@ export default function LandingPage({ lang, theme, overview, onPickRegion }) {
             alt="Rayy AI"
             className="h-9 w-auto"
           />
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Sentinel-2 L2A · FAO WaPOR · Open-Meteo · LightGBM Ensemble
+          <div className="flex flex-wrap items-center gap-4 text-xs" style={{ color: 'var(--text-muted)' }}>
+            <span>Sentinel-2 L2A · FAO WaPOR · Open-Meteo · LightGBM Ensemble</span>
+            <a
+              href="https://github.com/AhmedShaban0/Rayy-AI"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border font-semibold hover:opacity-85 transition-opacity"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+            >
+              <Github size={14} />
+              GitHub
+            </a>
           </div>
         </div>
       </footer>
