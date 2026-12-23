@@ -1,0 +1,3 @@
+nominal_coverage,empirical_oof_coverage,coverage_std,half_width_mean,full_width_mean
+0.8,0.8001,0.0068,0.0562,0.1123
+0.9,0.9,0.0034,0.0864,0.1729

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 272" width="1420" height="544">
+  <defs>
+    <linearGradient id="drop_dk" x1="25%" y1="95%" x2="85%" y2="10%">
+      <stop offset="0%" stop-color="#00A669"/>
+      <stop offset="52%" stop-color="#008F7A"/>
+      <stop offset="100%" stop-color="#027FA5"/>
+    </linearGradient>
+    <linearGradient id="leaf_dk" x1="15%" y1="95%" x2="90%" y2="15%">
+      <stop offset="0%" stop-color="#00A669"/>
+      <stop offset="58%" stop-color="#009B72"/>
+      <stop offset="100%" stop-color="#0581C8"/>
+    </linearGradient>
+    <linearGradient id="vein_dk" x1="100%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#00A36C"/>
+      <stop offset="100%" stop-color="#009E6B"/>
+    </linearGradient>
+    <linearGradient id="ai_dk" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00A86B"/>
+      <stop offset="55%" stop-color="#0693C9"/>
+      <stop offset="100%" stop-color="#0277BD"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(12, 6)">
+      <path d="M 96 34 C 58 78, 24 120, 24 168 C 24 214, 58 240, 100 240 C 146 240, 173 207, 170 160 C 169 148, 165 138, 160 131"
+            fill="none" stroke="url(#drop_dk)" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 88 236 C 96 184, 122 147, 160 131"
+            fill="none" stroke="url(#leaf_dk)" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 98 184 L 68 143"
+            fill="none" stroke="url(#vein_dk)" stroke-width="18.5" stroke-linecap="round"/>
+      <rect x="118" y="48" width="27" height="27" rx="6.5" fill="#2EB6F7"/>
+      <rect x="151" y="48" width="27" height="27" rx="6.5" fill="#0277BD"/>
+      <rect x="124" y="85" width="21" height="21" rx="5.5" fill="#24C589"/>
+      <rect x="151" y="81" width="27" height="27" rx="6.5" fill="#06B176"/>
+      <rect x="186" y="22" width="17" height="17" rx="4.5" fill="#B6E3FA"/>
+  </g>
+  <g transform="translate(226, 0)">
+    <text x="0" y="196" font-family="'Segoe UI Variable Display', 'Segoe UI', 'Calibri', sans-serif" font-size="148" font-weight="700" fill="#0B1528" letter-spacing="-3.5">Rayy</text>
+      <rect x="342" y="100" width="116" height="66" rx="33" fill="url(#ai_dk)"/>
+      <text x="400" y="148" text-anchor="middle" font-family="'Segoe UI Variable Display', 'Segoe UI', 'Calibri', sans-serif" font-size="42" font-weight="700" fill="#FFFFFF" letter-spacing="1.5">AI</text>
+  </g>
+</svg>

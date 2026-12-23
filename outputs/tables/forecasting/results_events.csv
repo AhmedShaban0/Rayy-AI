@@ -1,0 +1,9 @@
+strategy,hits,misses,false_alarms,precision,recall,f1,base_rate,n
+ensemble_reg_raw (y_pred < -0.10),3134,2496,894,0.7781,0.5567,0.649,0.1109,50759
+ensemble_reg + legacy_harvest_guard (leaky),1743,3887,890,0.662,0.3096,0.4219,0.1109,50759
+ensemble_reg + causal_harvest_guard,2609,3021,763,0.7737,0.4634,0.5796,0.1109,50759
+event_clf (p >= 0.45),3542,2088,1176,0.7507,0.6291,0.6846,0.1109,50759
+event_clf (p >= 0.40),3719,1911,1435,0.7216,0.6606,0.6897,0.1109,50759
+event_clf (p >= 0.35),3895,1735,1746,0.6905,0.6918,0.6912,0.1109,50759
+event_clf (p >= 0.40) + causal_harvest_guard,3107,2523,1234,0.7157,0.5519,0.6232,0.1109,50759
+hybrid (y_pred < -0.10 OR p >= 0.45) + causal_guard,3065,2565,1127,0.7312,0.5444,0.6241,0.1109,50759

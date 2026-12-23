@@ -1,0 +1,23 @@
+direction,train_region,test_region,train_season,test_season,model,featureset,macro_f1,balanced_accuracy,n_train_fields,n_test_fields,n_classes_evaluated,class_set_restriction
+spatial_west_to_east,MLL,MLL,summer,summer,HistGradientBoosting,RICH,0.9878,0.9857,85,85,2,kept=maize+vegetables; dropped=none
+spatial_east_to_west,MLL,MLL,summer,summer,HistGradientBoosting,RICH,0.9637,0.9657,85,85,2,kept=maize+vegetables; dropped=none
+spatial_west_to_east,MLL,MLL,winter,winter,HistGradientBoosting,RICH,0.9176,0.904,90,98,3,kept=clover+vegetables+wheat; dropped=none
+spatial_east_to_west,MLL,MLL,winter,winter,HistGradientBoosting,RICH,0.8993,0.8571,98,90,3,kept=clover+vegetables+wheat; dropped=none
+spatial_west_to_east,SGZ,SGZ,summer,summer,HistGradientBoosting,RICH,0.9241,0.9328,177,147,4,kept=cotton+maize+rice+vegetables; dropped=none
+spatial_east_to_west,SGZ,SGZ,summer,summer,HistGradientBoosting,RICH,0.9014,0.8902,147,177,4,kept=cotton+maize+rice+vegetables; dropped=none
+spatial_west_to_east,SGZ,SGZ,winter,winter,HistGradientBoosting,RICH,0.9195,0.92,150,150,3,kept=clover+sugarbeet+wheat; dropped=vegetables[absent_test]
+spatial_east_to_west,SGZ,SGZ,winter,winter,HistGradientBoosting,RICH,0.9074,0.9067,150,150,3,kept=clover+sugarbeet+wheat; dropped=vegetables[absent_train]
+spatial_west_to_east,ZAN,ZAN,summer,summer,HistGradientBoosting,RICH,0.5873,0.6124,131,147,4,kept=cotton+maize+rice+vegetables; dropped=none
+spatial_east_to_west,ZAN,ZAN,summer,summer,HistGradientBoosting,RICH,0.6883,0.7455,147,131,4,kept=cotton+maize+rice+vegetables; dropped=none
+spatial_west_to_east,ZAN,ZAN,winter,winter,HistGradientBoosting,RICH,0.975,0.9726,119,119,3,kept=clover+vegetables+wheat; dropped=sugarbeet[<5_fields]
+spatial_east_to_west,ZAN,ZAN,winter,winter,HistGradientBoosting,RICH,0.8644,0.863,119,119,3,kept=clover+vegetables+wheat; dropped=sugarbeet[<5_fields]
+ZAN_to_SGZ,ZAN,SGZ,summer,summer,HistGradientBoosting,RICH,0.4487,0.4547,278,324,4,kept=cotton+maize+rice+vegetables; dropped=none
+ZAN_to_SGZ,ZAN,SGZ,winter,winter,HistGradientBoosting,RICH,0.9197,0.92,194,300,3,kept=clover+sugarbeet+wheat; dropped=vegetables[<5_fields]
+SGZ_to_ZAN,SGZ,ZAN,summer,summer,HistGradientBoosting,RICH,0.4748,0.5673,324,278,4,kept=cotton+maize+rice+vegetables; dropped=none
+SGZ_to_ZAN,SGZ,ZAN,winter,winter,HistGradientBoosting,RICH,0.937,0.9196,300,194,3,kept=clover+sugarbeet+wheat; dropped=vegetables[<5_fields]
+ZAN_to_MLL,ZAN,MLL,summer,summer,HistGradientBoosting,RICH,0.6336,0.6343,150,170,2,kept=maize+vegetables; dropped=cotton[absent_test]+rice[absent_test]
+ZAN_to_MLL,ZAN,MLL,winter,winter,HistGradientBoosting,RICH,0.2949,0.32,238,188,3,kept=clover+vegetables+wheat; dropped=sugarbeet[absent_test]
+SGZ_to_MLL,SGZ,MLL,summer,summer,HistGradientBoosting,RICH,0.3704,0.5,124,170,2,kept=maize+vegetables; dropped=cotton[absent_test]+rice[absent_test]
+SGZ_to_MLL,SGZ,MLL,winter,winter,HistGradientBoosting,RICH,0.4512,0.485,200,118,2,kept=clover+wheat; dropped=sugarbeet[absent_test]+vegetables[<5_fields]
+ZAN+SGZ_to_MLL,ZAN+SGZ,MLL,summer,summer,HistGradientBoosting,RICH,0.6724,0.6779,274,170,2,kept=maize+vegetables; dropped=cotton[absent_test]+rice[absent_test]
+ZAN+SGZ_to_MLL,ZAN+SGZ,MLL,winter,winter,HistGradientBoosting,RICH,0.3011,0.3267,439,188,3,kept=clover+vegetables+wheat; dropped=sugarbeet[absent_test]

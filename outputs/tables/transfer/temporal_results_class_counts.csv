@@ -1,0 +1,7 @@
+region,train_season,test_season,crop,n_train_fields,n_test_fields,kept
+SGZ,2024_summer,2023_summer,cotton,100,80,True
+SGZ,2024_summer,2023_summer,maize,79,73,True
+SGZ,2024_summer,2023_summer,rice,100,80,True
+SGZ,2024_summer,2023_summer,vegetables,45,4,False
+MLL,2024_summer,2023_summer,maize,100,80,True
+MLL,2024_summer,2023_summer,vegetables,70,60,True

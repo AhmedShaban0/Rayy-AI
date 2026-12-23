@@ -1,0 +1,7 @@
+rule,area,season,count
+accepted,MLL,summer,2100
+accepted,SGZ,summer,3602
+passes_missing_ndmi,MLL,summer,0
+passes_missing_ndmi,SGZ,summer,0
+rejected_gap_lt_3,SGZ,summer,237
+tile_duplicates_removed,ALL,ALL,1502

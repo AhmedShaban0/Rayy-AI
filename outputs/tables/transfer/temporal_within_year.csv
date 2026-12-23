@@ -1,0 +1,3 @@
+region,season,model,featureset,macro_f1,balanced_accuracy,n_classes_evaluated,class_set_restriction
+SGZ,summer,HistGradientBoosting,RICH,0.8724,0.8818,3,kept=cotton+maize+rice; dropped=vegetables[outside_reference_set]
+MLL,summer,HistGradientBoosting,RICH,0.9758,0.9757,2,kept=maize+vegetables; dropped=none

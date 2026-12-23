@@ -1,0 +1,192 @@
+@import "leaflet/dist/leaflet.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --rayy-green-600: #00A669;
+  --rayy-green-500: #06B176;
+  --rayy-teal-600: #008F7A;
+  --rayy-blue-700: #0277BD;
+  --rayy-blue-500: #0693C9;
+  --rayy-blue-400: #2EB6F7;
+  --rayy-navy-950: #0B1528;
+
+  --grad-rayy-ai: linear-gradient(60deg, #00A86B 0%, #0693C9 55%, #0277BD 100%);
+  --grad-rayy-drop: linear-gradient(35deg, #00A669 0%, #008F7A 52%, #027FA5 100%);
+  --grad-rayy-tint: linear-gradient(135deg, rgba(0, 166, 105, 0.08) 0%, rgba(46, 182, 247, 0.10) 100%);
+
+  /* Balanced Rich Light Palette */
+  --bg-app: #F5F8FC;
+  --bg-subtle: #EDF3F9;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #F1F6FB;
+  --bg-glass: rgba(255, 255, 255, 0.84);
+  --border-subtle: rgba(11, 21, 40, 0.08);
+  --border-strong: rgba(2, 119, 189, 0.28);
+  --text-primary: #0B1528;
+  --text-secondary: #4B5E7A;
+  --text-muted: #7C8FA9;
+
+  /* Semantic Status */
+  --status-urgent: #DC2626;
+  --status-urgent-bg: #FEF2F2;
+  --status-monitor: #D97706;
+  --status-monitor-bg: #FFFBEB;
+  --status-healthy: #00A669;
+  --status-healthy-bg: #ECFDF5;
+  --status-harvest: #7C3AED;
+  --status-harvest-bg: #F5F3FF;
+}
+
+[data-theme="dark"] {
+  --bg-app: #071020;
+  --bg-subtle: #0C182D;
+  --bg-card: #0F1D36;
+  --bg-elevated: #152746;
+  --bg-glass: rgba(15, 29, 54, 0.84);
+  --border-subtle: rgba(182, 227, 250, 0.12);
+  --border-strong: rgba(46, 182, 247, 0.35);
+  --text-primary: #F8FAFC;
+  --text-secondary: #9FB1CA;
+  --text-muted: #6C809D;
+
+  --status-urgent-bg: rgba(220, 38, 38, 0.16);
+  --status-monitor-bg: rgba(217, 119, 6, 0.16);
+  --status-healthy-bg: rgba(0, 166, 105, 0.16);
+  --status-harvest-bg: rgba(124, 58, 237, 0.16);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: "Inter", "IBM Plex Sans Arabic", sans-serif;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+[dir="rtl"] body {
+  font-family: "IBM Plex Sans Arabic", "Inter", sans-serif;
+}
+
+[dir="rtl"] h1,
+[dir="rtl"] h2,
+[dir="rtl"] h3,
+[dir="rtl"] h4,
+[dir="rtl"] p,
+[dir="rtl"] span,
+[dir="rtl"] a,
+[dir="rtl"] button {
+  letter-spacing: 0 !important;
+}
+
+[dir="rtl"] h1,
+[dir="rtl"] h2 {
+  line-height: 1.28;
+}
+
+.rayy-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  box-shadow: 0 2px 6px rgba(11, 21, 40, 0.03), 0 14px 32px -12px rgba(11, 21, 40, 0.08);
+}
+
+.rayy-glass {
+  background-color: var(--bg-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 12px 32px -8px rgba(11, 21, 40, 0.14);
+}
+
+[data-theme="dark"] .rayy-glass {
+  border: 1px solid rgba(182, 227, 250, 0.16);
+}
+
+.rayy-elevated {
+  background-color: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.rayy-btn-primary {
+  background: var(--grad-rayy-ai);
+  color: #FFFFFF;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 22px -6px rgba(2, 119, 189, 0.42);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+
+.rayy-btn-primary:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.rayy-btn-ghost {
+  background-color: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.rayy-btn-ghost:hover {
+  background-color: var(--bg-elevated);
+  border-color: var(--border-strong);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.leaflet-container {
+  font-family: inherit;
+  z-index: 1;
+}
+
+@keyframes rayyGlowPulse {
+  0%, 100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+}
+
+.rayy-icon-halo {
+  background: radial-gradient(
+    circle,
+    var(--bg-app) 0%,
+    var(--bg-app) 36%,
+    rgba(245, 248, 252, 0.78) 54%,
+    rgba(245, 248, 252, 0.32) 70%,
+    rgba(245, 248, 252, 0) 84%
+  );
+  animation: rayyGlowPulse 5s ease-in-out infinite;
+}
+
+[data-theme="dark"] .rayy-icon-halo {
+  background: radial-gradient(
+    circle,
+    var(--bg-app) 0%,
+    var(--bg-app) 36%,
+    rgba(7, 16, 32, 0.78) 54%,
+    rgba(7, 16, 32, 0.32) 70%,
+    rgba(7, 16, 32, 0) 84%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rayy-icon-halo {
+    animation: none;
+  }
+}

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 8 210 248" width="1000" height="1180">
+  <defs>
+    <linearGradient id="dropGrad" x1="25%" y1="95%" x2="85%" y2="10%">
+      <stop offset="0%" stop-color="#00A669"/>
+      <stop offset="52%" stop-color="#008F7A"/>
+      <stop offset="100%" stop-color="#027FA5"/>
+    </linearGradient>
+    <linearGradient id="leafArchGrad" x1="15%" y1="95%" x2="90%" y2="15%">
+      <stop offset="0%" stop-color="#00A669"/>
+      <stop offset="58%" stop-color="#009B72"/>
+      <stop offset="100%" stop-color="#0581C8"/>
+    </linearGradient>
+    <linearGradient id="veinGrad" x1="100%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#00A36C"/>
+      <stop offset="100%" stop-color="#009E6B"/>
+    </linearGradient>
+    <linearGradient id="aiGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00A86B"/>
+      <stop offset="55%" stop-color="#0693C9"/>
+      <stop offset="100%" stop-color="#0277BD"/>
+    </linearGradient>
+    <linearGradient id="aiBlueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#22B3F4"/>
+      <stop offset="100%" stop-color="#0277BD"/>
+    </linearGradient>
+</defs>
+  
+  <g id="rayy-icon">
+    <!-- Outer droplet curving down-left, around the bottom, and up-right to the leaf tip -->
+    <path d="M 96 34
+             C 58 78, 24 120, 24 168
+             C 24 214, 58 240, 100 240
+             C 146 240, 173 207, 170 160
+             C 169 148, 165 138, 160 131"
+          fill="none" stroke="url(#dropGrad)" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Inner leaf upper arch rising from bottom-center to meet the right leaf tip -->
+    <path d="M 88 236
+             C 96 184, 122 147, 160 131"
+          fill="none" stroke="url(#leafArchGrad)" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Inner left leaf vein -->
+    <path d="M 98 184 L 68 143"
+          fill="none" stroke="url(#veinGrad)" stroke-width="18.5" stroke-linecap="round"/>
+    <!-- 2x2 Pixel / Data Grid + floating micro-pixel -->
+    <rect x="118" y="48" width="27" height="27" rx="6.5" fill="#2EB6F7"/>
+    <rect x="151" y="48" width="27" height="27" rx="6.5" fill="#0277BD"/>
+    <rect x="124" y="85" width="21" height="21" rx="5.5" fill="#24C589"/>
+    <rect x="151" y="81" width="27" height="27" rx="6.5" fill="#06B176"/>
+    <rect x="186" y="22" width="17" height="17" rx="4.5" fill="#B6E3FA"/>
+  </g>
+
+</svg>

@@ -1,0 +1,10 @@
+{
+  "protocol": "honest_5fold_grouped_oof",
+  "stage1_model": "HistGradientBoosting",
+  "stage1_oof_accuracy": 0.9436,
+  "stage1_oof_macro_f1": 0.9447,
+  "mae_true_crop_oof": 0.03808,
+  "mae_predicted_crop_oof": 0.03808,
+  "mae_gap": -0.0,
+  "alert_agreement_at_neg010": 0.9997
+}

@@ -1,0 +1,3 @@
+region,train_season,test_season,model,featureset,macro_f1,balanced_accuracy,n_train_fields,n_test_fields,class_set_restriction
+SGZ,2024_summer,2023_summer,HistGradientBoosting,RICH,0.854,0.8537,279,233,kept=cotton+maize+rice; dropped=vegetables[<5_fields]
+MLL,2024_summer,2023_summer,HistGradientBoosting,RICH,0.8116,0.8021,170,140,kept=maize+vegetables; dropped=none

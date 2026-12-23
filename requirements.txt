@@ -10,4 +10,6 @@ requests
 matplotlib
 pillow
 joblib
-streamlit
+fastapi
+uvicorn
+pydantic
