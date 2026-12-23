@@ -74,10 +74,6 @@ Agriculture consumes over **80% of Egypt's freshwater resources**, yet most smal
 
 ## 3. System Architecture & How Prediction Works
 
-<p align="center">
-  <img src="docs/banners/rayy_ai_how_prediction_works.png" alt="How Rayy AI Predicts Water Stress" width="100%" />
-</p>
-
 ```mermaid
 flowchart LR
     subgraph S0["Stage 0 · Satellite & Weather Ingestion"]
@@ -246,10 +242,6 @@ We engineer **38 strictly causal features** (red-edge `NDRE`, daily moisture rat
 
 ## 7. Alerting Engine, Causal Harvest Guard & FAO-56 Advisory
 
-<p align="center">
-  <img src="docs/banners/rayy_ai_decision_engine.png" alt="Rayy AI Smart Alerting, Harvest Guard & Water Savings" width="100%" />
-</p>
-
 Every satellite pass is converted into an actionable 3-tier decision protected by a **strictly causal (past-only) senescence/harvest guard**:
 
 | Level | Status | Trigger Rule | Harvest Guard Effect | Recommended Action |
@@ -265,9 +257,22 @@ Every satellite pass is converted into an actionable 3-tier decision protected b
 
 ## 8. Rayy AI Full-Stack Web Platform & API
 
-<p align="center">
-  <img src="docs/banners/rayy_ai_platform_showcase.png" alt="Rayy AI Full-Stack Web Platform Experience" width="100%" />
-</p>
+<table>
+  <tr>
+    <td width="33%">
+      <img src="web/public/images/hero-nile-fields.jpg" alt="Nile Delta Satellite View" />
+      <p align="center"><em>Cinematic Landing Page & Regional Overview</em></p>
+    </td>
+    <td width="33%">
+      <img src="web/public/images/feature-satellite-scan.jpg" alt="Satellite Parcel Boundaries" />
+      <p align="center"><em>Field Boundaries Map, Time Slider & Draw-Your-Field</em></p>
+    </td>
+    <td width="33%">
+      <img src="web/public/images/feature-farmer-mobile.jpg" alt="Farmer Mobile Workflow" />
+      <p align="center"><em>Farmer Mode (Arabic RTL) & WhatsApp Alerts</em></p>
+    </td>
+  </tr>
+</table>
 
 ### Platform Pages & User Experience
 - **Animated Brand Splash & Role Onboarding:** 60fps vector motion-graphics logo reveal followed by **Farmer Mode** vs. **Agronomist Pro Mode** selection (with distinct role watermarks and tailored views).
