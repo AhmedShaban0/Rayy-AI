@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="web/public/images/hero-nile-fields.jpg" alt="Rayy AI Egyptian Nile Delta Satellite Monitoring" width="100%" />
+  <img src="docs/banners/rayy_ai_hero_poster.jpg" alt="Rayy AI — When Will the Field Get Thirsty? Poster" width="100%" />
 </p>
 
 ---
