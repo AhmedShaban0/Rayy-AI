@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Droplets, Fuel, Sprout, TrendingDown } from 'lucide-react';
+import { Droplets, Fuel, Sprout, TrendingDown, AlertCircle } from 'lucide-react';
 import {
   ResponsiveContainer,
   BarChart,
@@ -11,25 +11,51 @@ import {
   Cell,
 } from 'recharts';
 import { api } from '../api';
-import { CROPS_AR } from '../i18n';
+import { CROPS_AR, formatCrop } from '../i18n';
 
 export default function IrrigationCalculatorView({ lang, overview }) {
+  const isAr = lang === 'ar';
   const [unit, setUnit] = useState('feddan');
-  const [areaVal, setAreaVal] = useState(2);
+  const [areaInput, setAreaInput] = useState('2');
+  const [areaError, setAreaError] = useState('');
   const [crop, setCrop] = useState('wheat');
   const [pumpInch, setPumpInch] = useState(4);
   const [method, setMethod] = useState('flood');
   const [et0, setEt0] = useState(5.5);
   const [result, setResult] = useState(null);
 
-  const areaM2 =
-    unit === 'feddan' ? areaVal * 4200 : unit === 'qirat' ? areaVal * 175 : areaVal;
+  const parsedArea = Number(areaInput);
+  const isValidArea = areaInput.trim() !== '' && Number.isFinite(parsedArea) && parsedArea > 0;
+  const areaM2 = isValidArea
+    ? unit === 'feddan'
+      ? parsedArea * 4200
+      : unit === 'qirat'
+      ? parsedArea * 175
+      : parsedArea
+    : null;
 
   useEffect(() => {
+    if (!isValidArea) {
+      setAreaError(
+        isAr
+          ? 'يرجى إدخال مساحة موجبة أكبر من صفر.'
+          : 'Please enter a valid positive area greater than 0.'
+      );
+      return;
+    }
+    if (areaM2 < 50) {
+      setAreaError(
+        isAr
+          ? 'الحد الأدنى للمساحة هو 50 متر مربع (أو 0.02 فدان).'
+          : 'Minimum supported area is 50 m² (approx. 0.02 feddan).'
+      );
+      return;
+    }
+    setAreaError('');
     let alive = true;
     api
       .calculator({
-        area_m2: Math.max(100, Number(areaM2) || 4200),
+        area_m2: areaM2,
         crop,
         et0_mm: Number(et0),
         precip_mm: 0,
@@ -41,26 +67,23 @@ export default function IrrigationCalculatorView({ lang, overview }) {
     return () => {
       alive = false;
     };
-  }, [areaM2, crop, pumpInch, method, et0]);
+  }, [areaInput, areaM2, isValidArea, crop, pumpInch, method, et0, isAr]);
 
   const chartData = result
     ? [
         {
-          name: lang === 'ar' ? 'ري بالغمر (55%)' : 'Flood (55%)',
+          name: isAr ? 'غمر (55%)' : 'Flood (55%)',
           m3: result.methods.flood.volume_m3_per_event,
-          egp: result.methods.flood.season_fuel_egp,
           color: '#D97706',
         },
         {
-          name: lang === 'ar' ? 'ري بالرش (75%)' : 'Sprinkler (75%)',
+          name: isAr ? 'رش (75%)' : 'Sprinkler (75%)',
           m3: result.methods.sprinkler.volume_m3_per_event,
-          egp: result.methods.sprinkler.season_fuel_egp,
           color: '#0693C9',
         },
         {
-          name: lang === 'ar' ? 'ري بالتنقيط (90%)' : 'Drip (90%)',
+          name: isAr ? 'تنقيط (90%)' : 'Drip (90%)',
           m3: result.methods.drip.volume_m3_per_event,
-          egp: result.methods.drip.season_fuel_egp,
           color: '#00A669',
         },
       ]
@@ -70,59 +93,71 @@ export default function IrrigationCalculatorView({ lang, overview }) {
 
   return (
     <div className="space-y-5">
-      {/* Regional Smart Scheduling Water Savings KPI */}
+      {/* Regional Smart Scheduling Estimate (honestly labelled with assumptions) */}
       {kpi && (
-        <div
-          className="rayy-card p-5 grid sm:grid-cols-3 gap-4"
-          style={{ background: 'var(--grad-rayy-tint)' }}
-        >
-          <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl text-white" style={{ background: 'var(--grad-rayy-drop)' }}>
-              <TrendingDown size={20} />
-            </div>
-            <div>
-              <div className="text-xs opacity-75">
-                {lang === 'ar' ? 'توفير المياه بالجدولة الذكية (مقابل الري الثابت)' : 'Smart Scheduling Water Savings vs Fixed Calendar'}
-              </div>
-              <div className="text-2xl font-extrabold font-mono text-[#00A669]">
-                {kpi.smart_scheduling_water_savings_pct}%
-              </div>
-              <div className="text-xs opacity-70 font-mono">
-                ~{kpi.est_water_saved_m3_cycle.toLocaleString()} m³ / {lang === 'ar' ? 'دورة ري' : 'cycle'}
-              </div>
-            </div>
+        <div className="rayy-card p-5 space-y-3" style={{ background: 'var(--grad-rayy-tint)' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold opacity-80">
+              {isAr
+                ? 'تقدير توضيحي لتوفير المياه (بناءً على بيانات 2024 لـ 1,525 حقل)'
+                : 'Illustrative Regional Water-Savings Estimate (2024 Snapshot · 1,525 Fields)'}
+            </span>
+            <span className="font-mono opacity-65">
+              {isAr ? 'افتراض: 1 فدان/حقل · 220 م³/رية · 32% معامل تأجيل' : 'Assumes: 1 feddan avg · 220 m³ flood · 32% skip factor'}
+            </span>
           </div>
 
-          <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl text-white" style={{ background: '#0277BD' }}>
-              <Fuel size={20} />
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl text-white shrink-0" style={{ background: 'var(--grad-rayy-drop)' }}>
+                <TrendingDown size={20} />
+              </div>
+              <div>
+                <div className="text-xs opacity-75">
+                  {isAr ? 'تقدير توفير المياه (مقابل الري الثابت)' : 'Est. Smart-Schedule Savings vs Fixed Calendar'}
+                </div>
+                <div className="text-2xl font-extrabold font-mono text-[#00A669]">
+                  ~{kpi.smart_scheduling_water_savings_pct}%
+                </div>
+                <div className="text-xs opacity-70 font-mono">
+                  ~{kpi.est_water_saved_m3_cycle.toLocaleString()} m³ / {isAr ? 'دورة ري' : 'cycle'}
+                </div>
+              </div>
             </div>
-            <div>
-              <div className="text-xs opacity-75">
-                {lang === 'ar' ? 'وفر السولار/الطاقة التقديري بالمنطقة' : 'Est. Regional Fuel Savings (This Cycle)'}
-              </div>
-              <div className="text-2xl font-extrabold font-mono text-[#0277BD]">
-                {kpi.est_fuel_saved_egp_cycle.toLocaleString()} {lang === 'ar' ? 'ج.م' : 'EGP'}
-              </div>
-              <div className="text-xs opacity-70">
-                {lang === 'ar' ? `بمنع ${kpi.harvest_false_alarms_prevented} تنبيه حصاد خاطئ` : `${kpi.harvest_false_alarms_prevented} harvest false alarms prevented`}
-              </div>
-            </div>
-          </div>
 
-          <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl text-white" style={{ background: '#7C3AED' }}>
-              <Sprout size={20} />
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl text-white shrink-0" style={{ background: '#0277BD' }}>
+                <Fuel size={20} />
+              </div>
+              <div>
+                <div className="text-xs opacity-75">
+                  {isAr ? 'تقدير وفر السولار (سعر 13.5 ج.م/لتر)' : 'Est. Diesel Savings (13.5 EGP/L)'}
+                </div>
+                <div className="text-2xl font-extrabold font-mono text-[#0277BD]">
+                  ~{kpi.est_fuel_saved_egp_cycle.toLocaleString()} {isAr ? 'ج.م' : 'EGP'}
+                </div>
+                <div className="text-xs opacity-70">
+                  {isAr
+                    ? `${kpi.harvest_false_alarms_prevented} حقل محمي بحارس الحصاد`
+                    : `${kpi.harvest_false_alarms_prevented} fields protected by Harvest Guard`}
+                </div>
+              </div>
             </div>
-            <div>
-              <div className="text-xs opacity-75">
-                {lang === 'ar' ? 'نسبة اكتشاف الإجهاد الحاد مبكراً' : 'Early Sharp-Drying Capture Rate'}
+
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl text-white shrink-0" style={{ background: '#7C3AED' }}>
+                <Sprout size={20} />
               </div>
-              <div className="text-2xl font-extrabold font-mono text-[#7C3AED]">
-                {kpi.early_stress_capture_rate_pct}%
-              </div>
-              <div className="text-xs opacity-70">
-                {lang === 'ar' ? 'باستخدام Stage-2 Event Classifier' : 'Verified Stage-2 Event Classifier'}
+              <div>
+                <div className="text-xs opacity-75">
+                  {isAr ? 'معدل التقاط الإجهاد الحاد (OOF Recall)' : 'Sharp-Drying Capture Rate (OOF Recall)'}
+                </div>
+                <div className="text-2xl font-extrabold font-mono text-[#7C3AED]">
+                  {kpi.early_stress_capture_rate_pct}%
+                </div>
+                <div className="text-xs opacity-70">
+                  {isAr ? 'مصنّف Stage-2 (ΔNDMI < -0.10)' : 'Stage-2 Event Classifier (ΔNDMI < -0.10)'}
+                </div>
               </div>
             </div>
           </div>
@@ -132,42 +167,51 @@ export default function IrrigationCalculatorView({ lang, overview }) {
       {/* Interactive Field Calculator */}
       <div className="grid lg:grid-cols-5 gap-5">
         <div className="lg:col-span-2 rayy-card p-5 space-y-4">
-          <h2 className="text-lg font-extrabold flex items-center gap-2">
+          <h2 className="text-lg font-bold flex items-center gap-2">
             <Droplets size={20} className="text-[#0693C9]" />
-            {lang === 'ar' ? 'حاسبة الري وتكلفة السولار' : 'Smart Irrigation & Cost Calculator'}
+            {isAr ? 'حاسبة الري وتكلفة السولار (FAO-56)' : 'FAO-56 Irrigation & Fuel Calculator'}
           </h2>
 
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <label className="text-xs opacity-70 block mb-1">
-                {lang === 'ar' ? 'وحدة المساحة' : 'Area Unit'}
+                {isAr ? 'وحدة المساحة' : 'Area Unit'}
               </label>
               <select
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl rayy-elevated"
               >
-                <option value="feddan">{lang === 'ar' ? 'فدان (4200 م²)' : 'Feddan (4200 m²)'}</option>
-                <option value="qirat">{lang === 'ar' ? 'قيراط (175 م²)' : 'Qirat (175 m²)'}</option>
-                <option value="m2">{lang === 'ar' ? 'متر مربع (م²)' : 'Square Meters (m²)'}</option>
+                <option value="feddan">{isAr ? 'فدان (4200 م²)' : 'Feddan (4200 m²)'}</option>
+                <option value="qirat">{isAr ? 'قيراط (175 م²)' : 'Qirat (175 m²)'}</option>
+                <option value="m2">{isAr ? 'متر مربع (م²)' : 'Square Meters (m²)'}</option>
               </select>
             </div>
             <div>
               <label className="text-xs opacity-70 block mb-1">
-                {lang === 'ar' ? 'المساحة' : 'Area Value'}
+                {isAr ? 'المساحة' : 'Area Value'}
               </label>
               <input
                 type="number"
-                min="0.25"
-                step="0.5"
-                value={areaVal}
-                onChange={(e) => setAreaVal(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl rayy-elevated font-mono"
+                min="0"
+                step="0.25"
+                value={areaInput}
+                onChange={(e) => setAreaInput(e.target.value)}
+                className={`w-full px-3 py-2 rounded-xl rayy-elevated font-mono ${
+                  areaError ? 'border border-red-500' : ''
+                }`}
               />
             </div>
 
+            {areaError && (
+              <div className="col-span-2 text-xs text-[#DC2626] flex items-center gap-1.5 font-semibold">
+                <AlertCircle size={14} />
+                <span>{areaError}</span>
+              </div>
+            )}
+
             <div>
-              <label className="text-xs opacity-70 block mb-1">{lang === 'ar' ? 'المحصول' : 'Crop'}</label>
+              <label className="text-xs opacity-70 block mb-1">{isAr ? 'المحصول' : 'Crop'}</label>
               <select
                 value={crop}
                 onChange={(e) => setCrop(e.target.value)}
@@ -175,14 +219,14 @@ export default function IrrigationCalculatorView({ lang, overview }) {
               >
                 {Object.keys(CROPS_AR).map((c) => (
                   <option key={c} value={c}>
-                    {lang === 'ar' ? CROPS_AR[c] : c}
+                    {formatCrop(c, lang)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <label className="text-xs opacity-70 block mb-1">
-                {lang === 'ar' ? 'مقاس الطلمبة' : 'Pump Diameter'}
+                {isAr ? 'مقاس الطلمبة' : 'Pump Diameter'}
               </label>
               <select
                 value={pumpInch}
@@ -198,22 +242,23 @@ export default function IrrigationCalculatorView({ lang, overview }) {
 
           <div>
             <label className="text-xs opacity-70 block mb-1">
-              {lang === 'ar' ? 'نظام الري الحالي' : 'Current Irrigation System'}
+              {isAr ? 'نظام الري الحالي' : 'Current Irrigation System'}
             </label>
             <div className="grid grid-cols-3 gap-2">
               {['flood', 'sprinkler', 'drip'].map((m) => (
                 <button
                   key={m}
+                  type="button"
                   onClick={() => setMethod(m)}
                   className={`py-2 rounded-xl text-xs font-bold border ${
                     method === m ? 'rayy-btn-primary border-transparent' : 'rayy-elevated'
                   }`}
                 >
                   {m === 'flood'
-                    ? lang === 'ar' ? 'غمر' : 'Flood'
+                    ? isAr ? 'غمر' : 'Flood'
                     : m === 'sprinkler'
-                    ? lang === 'ar' ? 'رش' : 'Sprinkler'
-                    : lang === 'ar' ? 'تنقيط' : 'Drip'}
+                    ? isAr ? 'رش' : 'Sprinkler'
+                    : isAr ? 'تنقيط' : 'Drip'}
                 </button>
               ))}
             </div>
@@ -221,7 +266,7 @@ export default function IrrigationCalculatorView({ lang, overview }) {
 
           <div>
             <div className="flex justify-between text-xs mb-1">
-              <span className="opacity-70">{lang === 'ar' ? 'معدل البخر-نتح اليومي (ET0)' : 'Daily ET0 Demand'}</span>
+              <span className="opacity-70">{isAr ? 'معدل البخر-نتح اليومي (ET0)' : 'Daily ET0 Demand'}</span>
               <span className="font-mono font-bold">{et0} mm/day</span>
             </div>
             <input
@@ -234,11 +279,17 @@ export default function IrrigationCalculatorView({ lang, overview }) {
               className="w-full accent-[#00A669]"
             />
           </div>
+
+          <p className="text-[11px] opacity-70 leading-relaxed">
+            {isAr
+              ? 'الافتراضات: دورة ري كل 5 أيام، 9 ريات في الموسم، كفاءة (غمر 55% · رش 75% · تنقيط 90%)، سعر السولار 13.5 ج.م/لتر. حسابات إرشادية وليست قياساً حقلياً.'
+              : 'Assumptions: 5-day irrigation cycle, 9 irrigations/season, efficiency (Flood 55% · Sprinkler 75% · Drip 90%), diesel 13.5 EGP/L. Advisory arithmetic.'}
+          </p>
         </div>
 
         {/* Comparison Results */}
         <div className="lg:col-span-3 rayy-card p-5 space-y-4">
-          {result && (
+          {result && !areaError ? (
             <>
               <div
                 className="p-4 rounded-2xl border"
@@ -247,15 +298,15 @@ export default function IrrigationCalculatorView({ lang, overview }) {
                   borderColor: '#00A669',
                 }}
               >
-                <div className="text-sm font-extrabold text-[#00A669]">
-                  {lang === 'ar'
-                    ? `لو حوّلت للتنقيط هتوفر ${result.upgrade_to_drip_savings.water_saved_pct}% مياه (${result.upgrade_to_drip_savings.season_water_saved_m3.toLocaleString()} م³ في الموسم) وحوالي ${result.upgrade_to_drip_savings.season_fuel_saved_egp.toLocaleString()} ج.م سولار!`
-                    : `Switching to Drip saves ${result.upgrade_to_drip_savings.water_saved_pct}% water (${result.upgrade_to_drip_savings.season_water_saved_m3.toLocaleString()} m³/season) and ~${result.upgrade_to_drip_savings.season_fuel_saved_egp.toLocaleString()} EGP in diesel!`}
+                <div className="text-sm font-bold text-[#00A669]">
+                  {isAr
+                    ? `التحول إلى التنقيط يوفر تقديرياً ${result.upgrade_to_drip_savings.water_saved_pct}% مياه (${result.upgrade_to_drip_savings.water_saved_m3_per_event} م³/رية ≈ ${result.upgrade_to_drip_savings.season_water_saved_m3.toLocaleString()} م³ خلال 9 ريات بالموسم) وحوالي ${result.upgrade_to_drip_savings.season_fuel_saved_egp.toLocaleString()} ج.م سولار.`
+                    : `Switching to Drip saves an est. ${result.upgrade_to_drip_savings.water_saved_pct}% water (${result.upgrade_to_drip_savings.water_saved_m3_per_event} m³/event ≈ ${result.upgrade_to_drip_savings.season_water_saved_m3.toLocaleString()} m³ over 9 events/season) and ~${result.upgrade_to_drip_savings.season_fuel_saved_egp.toLocaleString()} EGP in diesel.`}
                 </div>
                 <div className="text-xs opacity-75 mt-1">
-                  {lang === 'ar'
-                    ? `المساحة المحسوبة: ${result.area_feddan} فدان (${result.area_qirat} قيراط) · توفير ${result.upgrade_to_drip_savings.season_pump_hours_saved} ساعة تشغيل طلمبة بالموسم`
-                    : `Area: ${result.area_feddan} Feddan (${result.area_qirat} Qirat) · Saves ${result.upgrade_to_drip_savings.season_pump_hours_saved} pump hours/season`}
+                  {isAr
+                    ? `المساحة: ${result.area_feddan} فدان (${result.area_qirat} قيراط) · عمق الاحتياج الصافي: ${result.cycle_net_mm || Math.round(result.kc * et0 * 5)} مم/دورة · وفر ${result.upgrade_to_drip_savings.season_pump_hours_saved} ساعة طلمبة/موسم`
+                    : `Area: ${result.area_feddan} Feddan (${result.area_qirat} Qirat) · Net cycle depth: ${result.cycle_net_mm || Math.round(result.kc * et0 * 5)} mm · Saves ${result.upgrade_to_drip_savings.season_pump_hours_saved} pump hrs/season`}
                 </div>
               </div>
 
@@ -263,17 +314,23 @@ export default function IrrigationCalculatorView({ lang, overview }) {
                 {['flood', 'sprinkler', 'drip'].map((m) => {
                   const d = result.methods[m];
                   return (
-                    <div key={m} className="rayy-elevated p-3 space-y-1">
+                    <div key={m} className="rayy-elevated p-3.5 space-y-1">
                       <div className="text-xs font-bold uppercase opacity-75">
                         {m === 'flood'
-                          ? lang === 'ar' ? 'غمر' : 'Flood'
+                          ? isAr ? 'غمر (55%)' : 'Flood (55%)'
                           : m === 'sprinkler'
-                          ? lang === 'ar' ? 'رش' : 'Sprinkler'
-                          : lang === 'ar' ? 'تنقيط' : 'Drip'}
+                          ? isAr ? 'رش (75%)' : 'Sprinkler (75%)'
+                          : isAr ? 'تنقيط (90%)' : 'Drip (90%)'}
                       </div>
-                      <div className="text-xl font-extrabold font-mono">{d.minutes_per_event}m</div>
-                      <div className="text-xs font-mono opacity-80">{d.volume_m3_per_event} m³ / {lang === 'ar' ? 'رية' : 'event'}</div>
-                      <div className="text-xs font-mono text-[#0277BD]">{d.season_fuel_egp} {lang === 'ar' ? 'ج.م/موسم' : 'EGP/season'}</div>
+                      <div className="text-xl font-extrabold font-mono">
+                        {d.minutes_per_event} <span className="text-xs font-normal">{isAr ? 'دقيقة' : 'min'}</span>
+                      </div>
+                      <div className="text-xs font-mono opacity-80">
+                        {d.volume_m3_per_event} m³ / {isAr ? 'رية' : 'event'}
+                      </div>
+                      <div className="text-xs font-mono text-[#0277BD]">
+                        {d.season_fuel_egp.toLocaleString()} {isAr ? 'ج.م (9 ريات)' : 'EGP (9 events)'}
+                      </div>
                     </div>
                   );
                 })}
@@ -284,9 +341,9 @@ export default function IrrigationCalculatorView({ lang, overview }) {
                   <BarChart data={chartData}>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
                     <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Bar dataKey="m3" name={lang === 'ar' ? 'م³ لكل رية' : 'm³ per irrigation'} radius={[8, 8, 0, 0]}>
+                    <YAxis tick={{ fontSize: 11 }} unit=" m³" />
+                    <Tooltip formatter={(v) => [`${v} m³`, isAr ? 'حجم المياه للرية' : 'Water volume / event']} />
+                    <Bar dataKey="m3" radius={[8, 8, 0, 0]}>
                       {chartData.map((entry, idx) => (
                         <Cell key={idx} fill={entry.color} />
                       ))}
@@ -295,6 +352,10 @@ export default function IrrigationCalculatorView({ lang, overview }) {
                 </ResponsiveContainer>
               </div>
             </>
+          ) : (
+            <div className="py-20 text-center text-sm opacity-70">
+              {areaError || (isAr ? 'جاري الحساب...' : 'Calculating...')}
+            </div>
           )}
         </div>
       </div>

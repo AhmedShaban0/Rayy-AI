@@ -20,23 +20,22 @@ import {
   Tooltip,
   ReferenceLine,
   CartesianGrid,
+  Legend,
 } from 'recharts';
 import { api } from '../api';
-import { CROPS_AR, STATUS_META, T } from '../i18n';
+import { CROPS_AR, formatCrop, STATUS_META, T } from '../i18n';
 
 export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
   const tr = T[lang];
   const isAr = lang === 'ar';
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [drawerTab, setDrawerTab] = useState('summary'); // 'summary' | 'analytics' | 'weather'
+  const [drawerTab, setDrawerTab] = useState('summary');
 
-  // Farmer / Advisory quick controls
   const [feddan, setFeddan] = useState(1.0);
   const [pumpInch, setPumpInch] = useState(4);
   const [method, setMethod] = useState('flood');
 
-  // What-If Simulator
   const [tempDelta, setTempDelta] = useState(0);
   const [precipDelta, setPrecipDelta] = useState(0);
   const [et0Mult, setEt0Mult] = useState(1.0);
@@ -44,9 +43,8 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
   const [simResult, setSimResult] = useState(null);
   const [simLoading, setSimLoading] = useState(false);
 
-  // Human-in-the-Loop Crop Correction
   const [correctedCrop, setCorrectedCrop] = useState('');
-  const [feedbackSaved, setFeedbackSaved] = useState(false);
+  const [feedbackSaved, setFeedbackSaved] = useState('');
 
   useEffect(() => {
     if (fieldId == null) return;
@@ -54,7 +52,7 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
     setLoading(true);
     setDrawerTab('summary');
     setSimResult(null);
-    setFeedbackSaved(false);
+    setFeedbackSaved('');
     setTempDelta(0);
     setPrecipDelta(0);
     setEt0Mult(1.0);
@@ -94,14 +92,18 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
 
   const submitCropFeedback = async () => {
     if (!data || !correctedCrop) return;
-    await api.submitFeedback({
+    const res = await api.submitFeedback({
       field_id: data.field_id,
       area: data.area,
       predicted_crop: data.stage1_predicted_crop,
       corrected_crop: correctedCrop,
       notes: 'Submitted from Field Drawer',
     });
-    setFeedbackSaved(true);
+    setFeedbackSaved(
+      res._storage === 'server'
+        ? isAr ? 'تم حفظ التصحيح على الخادم لدفعة معايرة FEDA.' : 'Saved on server for Few-Shot FEDA calibration.'
+        : isAr ? 'تم حفظ التصحيح محلياً على هذا الجهاز فقط (الخادم غير متصل).' : 'Saved locally on this device only (backend unreachable).'
+    );
   };
 
   if (fieldId == null) return null;
@@ -109,14 +111,30 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
   const statusKey = data?.alert?.harvest_guarded ? 'harvest' : data?.alert?.status || 'wait';
   const meta = STATUS_META[statusKey] || STATUS_META.wait;
 
-  const dttChartData = (simResult?.simulated?.days_to_thirst?.curve || data?.days_to_thirst?.curve || []).map((pt) => {
-    const q90 = data?.q90 || 0.086;
-    return {
+  // Start Days-to-Thirst chart cleanly at Today (0d -> ΔNDMI = 0.0) so there is no abrupt jump
+  const rawCurve = simResult?.simulated?.days_to_thirst?.curve || data?.days_to_thirst?.curve || [];
+  const q90 = data?.q90 || 0.086;
+  const dttChartData = [
+    { day: '0d', pred: 0, band: [0, 0] },
+    ...rawCurve.map((pt) => ({
       day: `+${pt.horizon_days}d`,
       pred: pt.pred_d_ndmi,
       band: [Number((pt.pred_d_ndmi - q90).toFixed(4)), Number((pt.pred_d_ndmi + q90).toFixed(4))],
-    };
-  });
+    })),
+  ];
+
+  // Consistent Days-to-Thirst label matching status
+  const daysUrgent = data?.days_to_thirst?.days_to_urgent;
+  const daysDisplay =
+    statusKey === 'urgent' || daysUrgent === 0
+      ? tr.now
+      : daysUrgent
+      ? `${daysUrgent} ${tr.days}`
+      : isAr ? 'آمن' : 'Safe';
+
+  const waUrl = isAr
+    ? data?.alert_dispatch?.whatsapp_url
+    : data?.alert_dispatch?.whatsapp_url_en || data?.alert_dispatch?.whatsapp_url;
 
   const tabs =
     mode === 'farmer'
@@ -137,11 +155,11 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
         style={{ backgroundColor: 'var(--bg-app)' }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Clean Header */}
+        {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2.5">
-              <h2 className="text-xl font-extrabold">
+              <h2 className="text-xl font-bold">
                 {isAr ? `حقل #${fieldId}` : `Field #${fieldId}`}
               </h2>
               {data && (
@@ -153,21 +171,27 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
             {data && (
               <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
                 {isAr
-                  ? `المحصول: ${data.stage1_crop_ar} (${Math.round(data.stage1_confidence * 100)}%) · آخر رصد ${data.date_t}`
-                  : `Crop: ${data.stage1_predicted_crop} (${Math.round(data.stage1_confidence * 100)}%) · Pass ${data.date_t}`}
+                  ? `المحصول: ${formatCrop(data.stage1_predicted_crop, 'ar')} (${Math.round(data.stage1_confidence * 100)}%) · آخر رصد: ${data.date_t}`
+                  : `Crop: ${formatCrop(data.stage1_predicted_crop, 'en')} (${Math.round(data.stage1_confidence * 100)}%) · Snapshot: ${data.date_t}`}
               </p>
             )}
           </div>
-          <button onClick={onClose} className="p-2 rounded-xl rayy-elevated hover:opacity-80">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close field drawer"
+            className="p-2 rounded-xl rayy-elevated hover:opacity-80"
+          >
             <X size={18} />
           </button>
         </div>
 
-        {/* Clean Pill Tabs */}
+        {/* Pill Tabs */}
         <div className="flex p-1 rounded-2xl rayy-elevated gap-1">
           {tabs.map((t) => (
             <button
               key={t.id}
+              type="button"
               onClick={() => setDrawerTab(t.id)}
               className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
                 drawerTab === t.id ? 'rayy-btn-primary shadow-none' : 'opacity-70 hover:opacity-100'
@@ -196,7 +220,7 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
                       {isAr ? meta.ar : meta.en}
                     </span>
                     <a
-                      href={data.alert_dispatch.whatsapp_url}
+                      href={waUrl}
                       target="_blank"
                       rel="noreferrer"
                       className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5"
@@ -207,16 +231,12 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
                     </a>
                   </div>
 
-                  <div className="text-xl font-extrabold">{isAr ? meta.actionAr : meta.actionEn}</div>
+                  <div className="text-xl font-bold">{isAr ? meta.actionAr : meta.actionEn}</div>
 
                   <div className="grid grid-cols-3 gap-3 text-center">
                     <div className="rayy-elevated p-3">
                       <div className="text-[11px] opacity-65">{tr.daysLeft}</div>
-                      <div className="font-mono font-extrabold text-lg mt-0.5">
-                        {data.days_to_thirst.days_to_urgent
-                          ? `${data.days_to_thirst.days_to_urgent} ${tr.days}`
-                          : isAr ? 'آمن' : 'Safe'}
-                      </div>
+                      <div className="font-mono font-extrabold text-lg mt-0.5">{daysDisplay}</div>
                     </div>
                     <div className="rayy-elevated p-3">
                       <div className="text-[11px] opacity-65 flex items-center justify-center gap-1">
@@ -284,6 +304,7 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
                       <div key={i} className="rayy-elevated px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
                         <span>{isAr ? d.explanation_ar : d.explanation_en}</span>
                         <span
+                          dir="ltr"
                           className="font-mono font-bold px-2 py-0.5 rounded-full shrink-0"
                           style={{
                             color: d.direction === 'drying' ? '#DC2626' : '#00A669',
@@ -299,34 +320,34 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
                   </div>
                 </div>
 
-                {/* Human-in-the-Loop Crop Feedback */}
-                <div className="rayy-card p-5 space-y-3">
-                  <h3 className="font-bold text-sm flex items-center gap-2">
-                    <CheckCircle2 size={15} className="text-[#7C3AED]" />
-                    {tr.feedbackTitle}
-                  </h3>
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={correctedCrop}
-                      onChange={(e) => setCorrectedCrop(e.target.value)}
-                      className="flex-1 px-3 py-2 rounded-xl rayy-elevated text-sm"
-                    >
-                      {Object.keys(CROPS_AR).map((c) => (
-                        <option key={c} value={c}>
-                          {isAr ? CROPS_AR[c] : c}
-                        </option>
-                      ))}
-                    </select>
-                    <button onClick={submitCropFeedback} className="px-4 py-2 rayy-btn-primary text-xs">
-                      {isAr ? 'حفظ التصحيح' : 'Save Label'}
-                    </button>
+                {/* Crop Feedback (Engineer Mode only) */}
+                {mode === 'pro' && (
+                  <div className="rayy-card p-5 space-y-3">
+                    <h3 className="font-bold text-sm flex items-center gap-2">
+                      <CheckCircle2 size={15} className="text-[#7C3AED]" />
+                      {tr.feedbackTitle}
+                    </h3>
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={correctedCrop}
+                        onChange={(e) => setCorrectedCrop(e.target.value)}
+                        className="flex-1 px-3 py-2 rounded-xl rayy-elevated text-sm"
+                      >
+                        {Object.keys(CROPS_AR).map((c) => (
+                          <option key={c} value={c}>
+                            {formatCrop(c, lang)}
+                          </option>
+                        ))}
+                      </select>
+                      <button type="button" onClick={submitCropFeedback} className="px-4 py-2 rayy-btn-primary text-xs">
+                        {isAr ? 'حفظ التصحيح' : 'Save Label'}
+                      </button>
+                    </div>
+                    {feedbackSaved && (
+                      <p className="text-xs text-[#00A669] font-semibold">{feedbackSaved}</p>
+                    )}
                   </div>
-                  {feedbackSaved && (
-                    <p className="text-xs text-[#00A669] font-semibold">
-                      {isAr ? 'تم حفظ التصحيح لدفعة معايرة FEDA.' : 'Saved to Few-Shot FEDA calibration queue.'}
-                    </p>
-                  )}
-                </div>
+                )}
               </div>
             )}
 
@@ -334,27 +355,34 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
             {drawerTab === 'analytics' && (
               <div className="space-y-4">
                 <div className="rayy-card p-5 space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-bold text-sm">
-                      {isAr ? 'منحنى الأيام حتى العطش (Conformal 90%)' : 'Days-to-Thirst Curve (90% Conformal)'}
+                      {isAr ? 'منحنى الأيام حتى العطش (ΔNDMI · نطاق ثقة 90%)' : 'Days-to-Thirst Curve (ΔNDMI · 90% Conformal)'}
                     </h3>
                     {simResult && (
                       <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-600 font-bold">
-                        {isAr ? 'محاكاة حية' : 'Simulated'}
+                        {simResult._source === 'backend-live'
+                          ? isAr ? 'محاكاة النموذج (خادم)' : 'Server Simulation'
+                          : isAr ? 'تقدير محلي (2024)' : 'Local Estimate'}
                       </span>
                     )}
                   </div>
-                  <div style={{ height: 220 }}>
+                  <div style={{ height: 245 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={dttChartData}>
+                      <ComposedChart data={dttChartData} margin={{ top: 8, right: 12, bottom: 4, left: 6 }}>
                         <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
                         <XAxis dataKey="day" tick={{ fontSize: 11 }} />
-                        <YAxis tick={{ fontSize: 11 }} domain={[-0.28, 0.15]} />
+                        <YAxis
+                          tick={{ fontSize: 11 }}
+                          domain={[-0.28, 0.12]}
+                          label={{ value: 'ΔNDMI', angle: -90, position: 'insideLeft', style: { fontSize: 11, fill: '#64748B' } }}
+                        />
                         <Tooltip />
-                        <ReferenceLine y={-0.05} stroke="#D97706" strokeDasharray="4 4" />
-                        <ReferenceLine y={-0.1} stroke="#DC2626" strokeDasharray="4 4" />
-                        <Area dataKey="band" fill="#2EB6F7" fillOpacity={0.22} stroke="none" />
-                        <Line type="monotone" dataKey="pred" stroke="#0277BD" strokeWidth={2.5} dot={{ r: 3.5 }} />
+                        <Legend wrapperStyle={{ fontSize: '11px' }} />
+                        <ReferenceLine y={-0.05} stroke="#D97706" strokeDasharray="4 4" label={{ value: 'Monitor (-0.05)', position: 'insideTopRight', fontSize: 10, fill: '#D97706' }} />
+                        <ReferenceLine y={-0.1} stroke="#DC2626" strokeDasharray="4 4" label={{ value: 'Urgent (-0.10)', position: 'insideBottomRight', fontSize: 10, fill: '#DC2626' }} />
+                        <Area dataKey="band" name={isAr ? 'نطاق Conformal 90%' : '90% Conformal Band'} fill="#2EB6F7" fillOpacity={0.22} stroke="none" />
+                        <Line type="monotone" dataKey="pred" name={isAr ? 'توقع ΔNDMI' : 'Predicted ΔNDMI'} stroke="#0277BD" strokeWidth={2.5} dot={{ r: 3.5 }} />
                       </ComposedChart>
                     </ResponsiveContainer>
                   </div>
@@ -370,42 +398,49 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
                     <label>
                       <div className="flex justify-between mb-1">
                         <span>{isAr ? 'تغيّر الحرارة' : 'Temp Delta'}</span>
-                        <span className="font-mono font-bold">{tempDelta > 0 ? `+${tempDelta}` : tempDelta}°C</span>
+                        <span dir="ltr" className="font-mono font-bold">{tempDelta > 0 ? `+${tempDelta}` : tempDelta}°C</span>
                       </div>
                       <input type="range" min={-4} max={8} step={0.5} value={tempDelta} onChange={(e) => setTempDelta(Number(e.target.value))} className="w-full accent-[#0277BD]" />
                     </label>
                     <label>
                       <div className="flex justify-between mb-1">
                         <span>{isAr ? 'أمطار إضافية' : 'Extra Rain'}</span>
-                        <span className="font-mono font-bold">+{precipDelta} mm</span>
+                        <span dir="ltr" className="font-mono font-bold">+{precipDelta} mm</span>
                       </div>
                       <input type="range" min={0} max={30} step={2} value={precipDelta} onChange={(e) => setPrecipDelta(Number(e.target.value))} className="w-full accent-[#00A669]" />
                     </label>
                     <label>
                       <div className="flex justify-between mb-1">
                         <span>{isAr ? 'معامل البخر ET0' : 'ET0 Multiplier'}</span>
-                        <span className="font-mono font-bold">{et0Mult}x</span>
+                        <span dir="ltr" className="font-mono font-bold">{et0Mult}x</span>
                       </div>
                       <input type="range" min={0.7} max={1.6} step={0.05} value={et0Mult} onChange={(e) => setEt0Mult(Number(e.target.value))} className="w-full accent-[#D97706]" />
                     </label>
                     <label>
                       <div className="flex justify-between mb-1">
                         <span>{isAr ? 'تأخر القمر الصناعي' : 'Pass Delay'}</span>
-                        <span className="font-mono font-bold">+{extraGap}d</span>
+                        <span dir="ltr" className="font-mono font-bold">+{extraGap}d</span>
                       </div>
                       <input type="range" min={0} max={12} step={1} value={extraGap} onChange={(e) => setExtraGap(Number(e.target.value))} className="w-full accent-[#7C3AED]" />
                     </label>
                   </div>
-                  <button onClick={runWhatIf} disabled={simLoading} className="w-full py-2.5 rayy-btn-primary text-xs">
+                  <button type="button" onClick={runWhatIf} disabled={simLoading} className="w-full py-2.5 rayy-btn-primary text-xs">
                     {simLoading
-                      ? isAr ? 'جاري المحاكاة...' : 'Simulating...'
-                      : isAr ? 'تشغيل المحاكاة على النموذج' : 'Run Live Simulation'}
+                      ? isAr ? 'جاري الحساب...' : 'Running...'
+                      : isAr ? 'تشغيل محاكاة السيناريو' : 'Run Scenario Simulation'}
                   </button>
                   {simResult && (
-                    <div className="rayy-elevated p-3 flex flex-wrap justify-between gap-2 text-xs font-mono">
-                      <span>Base ΔNDMI: <b>{simResult.baseline.pred_d_ndmi}</b></span>
-                      <span>Sim ΔNDMI: <b className="text-[#DC2626]">{simResult.simulated.pred_d_ndmi}</b></span>
-                      <span>P(Stress): <b>{Math.round(simResult.simulated.p_stress * 100)}%</b></span>
+                    <div className="rayy-elevated p-3 space-y-1 text-xs">
+                      <div className="flex flex-wrap justify-between gap-2 font-mono">
+                        <span>Base ΔNDMI: <b dir="ltr">{simResult.baseline.pred_d_ndmi}</b></span>
+                        <span>Sim ΔNDMI: <b dir="ltr" className="text-[#DC2626]">{simResult.simulated.pred_d_ndmi}</b></span>
+                        <span>P(Stress): <b>{Math.round(simResult.simulated.p_stress * 100)}%</b></span>
+                      </div>
+                      <div className="text-[11px] opacity-70">
+                        {simResult._source === 'backend-live'
+                          ? isAr ? 'محسوبة مباشرة عبر نموذج Rayy AI على الخادم.' : 'Computed live by the Rayy AI server ensemble.'
+                          : isAr ? 'تقدير محلي مبني على بيانات 2024 (الخادم غير متصل).' : 'Local browser estimate based on 2024 snapshot (backend unreachable).'}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -413,20 +448,27 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
                 {/* Historical Sentinel-2 Series */}
                 <div className="rayy-card p-5 space-y-2">
                   <h3 className="font-bold text-sm">
-                    {isAr ? 'السلسلة الزمنية Sentinel-2 (NDMI / NDVI)' : 'Sentinel-2 History (NDMI / NDVI)'}
+                    {isAr ? 'السلسلة الزمنية Sentinel-2 (2024 · NDMI / NDVI)' : 'Sentinel-2 Historical Series (2024 · NDMI / NDVI)'}
                   </h3>
-                  <div style={{ height: 185 }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={data.history.slice(-24)}>
-                        <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
-                        <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                        <YAxis tick={{ fontSize: 10 }} />
-                        <Tooltip />
-                        <Line type="monotone" dataKey="ndvi" name="NDVI" stroke="#00A669" strokeWidth={2} dot={false} />
-                        <Line type="monotone" dataKey="ndmi" name="NDMI" stroke="#0693C9" strokeWidth={2} dot={{ r: 2 }} />
-                      </ComposedChart>
-                    </ResponsiveContainer>
-                  </div>
+                  {data.history.length <= 2 ? (
+                    <div className="rayy-elevated p-3 text-xs opacity-80">
+                      {isAr ? data.history_note_ar : data.history_note_en}
+                    </div>
+                  ) : (
+                    <div style={{ height: 195 }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart data={data.history.slice(-24)}>
+                          <CartesianGrid strokeDasharray="3 3" opacity={0.18} />
+                          <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+                          <YAxis tick={{ fontSize: 10 }} />
+                          <Tooltip />
+                          <Legend wrapperStyle={{ fontSize: '11px' }} />
+                          <Line type="monotone" dataKey="ndvi" name="NDVI" stroke="#00A669" strokeWidth={2} dot={false} />
+                          <Line type="monotone" dataKey="ndmi" name="NDMI" stroke="#0693C9" strokeWidth={2} dot={{ r: 2 }} />
+                        </ComposedChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -435,10 +477,15 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
             {drawerTab === 'weather' && (
               <div className="space-y-4">
                 <div className="rayy-card p-5 space-y-3">
-                  <h3 className="font-bold text-sm flex items-center gap-2">
-                    <ThermometerSun size={16} className="text-amber-500" />
-                    {tr.weatherTitle}
-                  </h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-sm flex items-center gap-2">
+                      <ThermometerSun size={16} className="text-amber-500" />
+                      {tr.weatherTitle}
+                    </h3>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full rayy-elevated">
+                      {data.heatwave_overlay.source === 'open-meteo-live' ? 'Open-Meteo Live' : 'Fallback'}
+                    </span>
+                  </div>
                   <p className="text-xs leading-relaxed">
                     {isAr ? data.heatwave_overlay.message_ar : data.heatwave_overlay.message_en}
                   </p>
@@ -471,10 +518,9 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
                     />
                   </div>
                   <div className="flex justify-between text-xs font-mono opacity-75">
-                    <span>NDMI: {data.ndmi_t}</span>
+                    <span dir="ltr">NDMI: {data.ndmi_t}</span>
                     <span>
-                      {isAr ? 'متوسط الجيران' : 'Peer Mean'}: {data.peer_benchmark.peer_mean_ndmi} (n=
-                      {data.peer_benchmark.peer_count})
+                      {isAr ? 'متوسط الجيران' : 'Peer Mean'}: <b dir="ltr">{data.peer_benchmark.peer_mean_ndmi}</b> (n={data.peer_benchmark.peer_count})
                     </span>
                   </div>
                 </div>
@@ -484,22 +530,30 @@ export default function FieldDrawer({ fieldId, lang, mode, onClose }) {
                     <CalendarClock size={16} className="text-[#0277BD]" />
                     {tr.irrigHistoryTitle}
                   </h3>
-                  <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-                    <div className="rayy-elevated p-3">
-                      <div className="opacity-65">{isAr ? 'ريات مكتشفة' : 'Detected'}</div>
-                      <div className="font-mono font-bold text-lg mt-0.5">{data.irrigation_events.total_detected}</div>
-                    </div>
-                    <div className="rayy-elevated p-3">
-                      <div className="opacity-65">{isAr ? 'آخر رية' : 'Last Event'}</div>
-                      <div className="font-mono font-bold text-sm mt-1">{data.irrigation_events.last_irrigation_date || '—'}</div>
-                    </div>
-                    <div className="rayy-elevated p-3">
-                      <div className="opacity-65">{isAr ? 'متوسط الفاصل' : 'Avg Interval'}</div>
-                      <div className="font-mono font-bold text-lg mt-0.5">
-                        {data.irrigation_events.avg_interval_days ? `${data.irrigation_events.avg_interval_days}d` : '—'}
+                  {data.irrigation_events.total_detected == null ? (
+                    <p className="text-xs opacity-75">
+                      {isAr
+                        ? 'اكتشاف سجل الريات الكامل (2024) يتطلب اتصال الخادم التحليلي.'
+                        : 'Full 2024 irrigation-event history loads when the FastAPI backend is connected.'}
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
+                      <div className="rayy-elevated p-3">
+                        <div className="opacity-65">{isAr ? 'ريات مكتشفة' : 'Detected'}</div>
+                        <div className="font-mono font-bold text-lg mt-0.5">{data.irrigation_events.total_detected}</div>
+                      </div>
+                      <div className="rayy-elevated p-3">
+                        <div className="opacity-65">{isAr ? 'آخر رية' : 'Last Event'}</div>
+                        <div className="font-mono font-bold text-sm mt-1">{data.irrigation_events.last_irrigation_date || '—'}</div>
+                      </div>
+                      <div className="rayy-elevated p-3">
+                        <div className="opacity-65">{isAr ? 'متوسط الفاصل' : 'Avg Interval'}</div>
+                        <div className="font-mono font-bold text-lg mt-0.5">
+                          {data.irrigation_events.avg_interval_days ? `${data.irrigation_events.avg_interval_days}d` : '—'}
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
             )}

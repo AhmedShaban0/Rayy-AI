@@ -12,12 +12,13 @@ import {
   Droplets,
   AlertTriangle,
   ArrowLeftRight,
+  Info,
 } from 'lucide-react';
 import { api } from '../api';
-import { CROPS_AR, REGIONS, STATUS_META, T } from '../i18n';
+import { CROPS_AR, formatCrop, REGIONS, STATUS_META, T } from '../i18n';
 
 function computePolygonAreaM2(latlngs) {
-  if (!latlngs || latlngs.length < 3) return 4200;
+  if (!latlngs || latlngs.length < 3) return 0;
   const R = 6378137;
   let area = 0;
   for (let i = 0; i < latlngs.length; i++) {
@@ -31,21 +32,14 @@ function computePolygonAreaM2(latlngs) {
   return Math.max(200, Math.round(Math.abs((area * R * R) / 2)));
 }
 
-/**
- * Generate a realistic deterministic agricultural parcel boundary (rotated rectangle ~1.2–2.2 feddan)
- * centered around the field's exact Sentinel-2 GPS coordinate (lat, lon).
- */
 function buildFieldBoundary(lat, lon, fieldId) {
-  // Deterministic pseudo-random parcel dimensions & orientation per field_id
   const seed = (fieldId * 9301 + 49297) % 233280;
   const r1 = (seed % 100) / 100;
   const r2 = ((seed >> 4) % 100) / 100;
   const r3 = ((seed >> 8) % 100) / 100;
 
-  // Typical Egyptian agricultural parcel half-dimensions in meters (~55m–95m x 38m–68m)
   const halfLenM = 55 + r1 * 40;
   const halfWidM = 38 + r2 * 30;
-  // Subtle orientation angle aligned with Delta/Nile canal grids (-25° to +25°)
   const angleRad = ((r3 * 50 - 25) * Math.PI) / 180;
   const cosA = Math.cos(angleRad);
   const sinA = Math.sin(angleRad);
@@ -70,6 +64,7 @@ function buildFieldBoundary(lat, lon, fieldId) {
 export default function StressMapView({
   lang,
   mode,
+  backendMode,
   region,
   onChangeRegion,
   timelineMonths,
@@ -100,27 +95,27 @@ export default function StressMapView({
   }, [sliderSteps.length]);
 
   const activeMonth = sliderSteps[stepIdx] || 'latest';
-
   const isDatasetRegion = Boolean(REGIONS[region]?.hasDataset);
+
   const [drawMode, setDrawMode] = useState(!isDatasetRegion);
   const [drawnPoints, setDrawnPoints] = useState([]);
   const [customCrop, setCustomCrop] = useState('wheat');
   const [customPump, setCustomPump] = useState(4);
   const [customMethod, setCustomMethod] = useState('flood');
-  const [customAreaFeddan, setCustomAreaFeddan] = useState(1.0);
+  const [customAreaFeddan, setCustomAreaFeddan] = useState(0);
   const [customResult, setCustomResult] = useState(null);
   const [customLoading, setCustomLoading] = useState(false);
   const [customError, setCustomError] = useState('');
 
-  // Auto-enable Draw Mode when user picks a Live-Egypt governorate outside the 3 pre-mapped datasets
   useEffect(() => {
     setDrawMode(!REGIONS[region]?.hasDataset);
     setDrawnPoints([]);
+    setCustomAreaFeddan(0);
     setCustomResult(null);
     setCustomError('');
   }, [region]);
 
-  // Initialize Leaflet map scoped to the selected region (free pan across Egypt)
+  // Initialize Leaflet map
   useEffect(() => {
     if (!mapElRef.current || mapRef.current) return;
     const cfg = REGIONS[region] || REGIONS.ZAN;
@@ -134,6 +129,7 @@ export default function StressMapView({
     mapRef.current = map;
     parcelsLayerRef.current = L.layerGroup().addTo(map);
     drawLayerRef.current = L.layerGroup().addTo(map);
+    setTimeout(() => map.invalidateSize(), 200);
     return () => {
       map.remove();
       mapRef.current = null;
@@ -154,7 +150,7 @@ export default function StressMapView({
     tileLayerRef.current = L.tileLayer(url, { attribution, maxZoom: 18 }).addTo(map);
   }, [basemap]);
 
-  // Fetch pre-mapped parcels for dataset regions, or fly straight to Live Egypt governorate
+  // Fetch parcels or fly to Beta governorate
   useEffect(() => {
     if (!region) return;
     if (!REGIONS[region]?.hasDataset) {
@@ -162,7 +158,8 @@ export default function StressMapView({
       setLoading(false);
       const cfg = REGIONS[region];
       if (cfg && mapRef.current) {
-        mapRef.current.flyTo(cfg.center, cfg.zoom || 13, { duration: 0.7 });
+        mapRef.current.invalidateSize();
+        mapRef.current.flyTo(cfg.center, cfg.zoom || 13, { duration: 0.6 });
       }
       return;
     }
@@ -187,7 +184,7 @@ export default function StressMapView({
     return () => clearInterval(id);
   }, [playing, sliderSteps.length]);
 
-  // Render Field Boundary Polygons & lock map bounds to the selected region
+  // Render field polygons & fit bounds cleanly on both desktop and mobile
   useEffect(() => {
     const map = mapRef.current;
     const layer = parcelsLayerRef.current;
@@ -212,14 +209,14 @@ export default function StressMapView({
         fillOpacity: 0.36,
       });
 
-      const cropLabel = isAr ? CROPS_AR[f.pred_crop] || f.pred_crop : f.pred_crop;
+      const cropLabel = formatCrop(f.pred_crop, lang);
       const statusLabel = isAr ? meta.ar : meta.en;
 
       polygon.bindTooltip(
-        `<div style="font-family:Cairo,Inter,sans-serif;font-size:12px;line-height:1.5">
+        `<div style="font-family:IBM Plex Sans Arabic,Inter,sans-serif;font-size:12px;line-height:1.5">
           <strong>${isAr ? 'حقل' : 'Field'} #${f.location_id}</strong> · ${cropLabel}<br/>
           <span style="color:${meta.color};font-weight:700">${statusLabel}</span><br/>
-          NDMI: <b>${f.ndmi_t}</b> | ΔNDMI: <b>${f.pred_d_ndmi}</b>
+          NDMI: <b dir="ltr">${f.ndmi_t}</b> | ΔNDMI: <b dir="ltr">${f.pred_d_ndmi}</b>
         </div>`,
         { sticky: true }
       );
@@ -236,7 +233,6 @@ export default function StressMapView({
       });
       polygon.on('click', (e) => {
         if (drawMode) {
-          // In Draw Mode, let the click create a drawn point at this location
           const pt = [Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5))];
           setDrawnPoints((prev) => {
             const next = [...prev, pt];
@@ -254,13 +250,13 @@ export default function StressMapView({
       polygon.addTo(layer);
     });
 
-    // Fit view to the chosen dataset region without locking users from panning to neighboring villages
     if (lastFittedRegionRef.current !== region && allLatLngs.length > 0) {
+      map.invalidateSize();
       const bounds = L.latLngBounds(allLatLngs);
-      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
+      map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
       lastFittedRegionRef.current = region;
     }
-  }, [fields, region, isAr, drawMode, onSelectField]);
+  }, [fields, region, isAr, lang, drawMode, onSelectField]);
 
   // Handle map clicks in Draw Mode
   useEffect(() => {
@@ -276,6 +272,7 @@ export default function StressMapView({
         }
         return next;
       });
+      setCustomError('');
     };
     map.on('click', handler);
     return () => map.off('click', handler);
@@ -309,19 +306,22 @@ export default function StressMapView({
     }
   }, [drawnPoints]);
 
+  // Require a valid polygon (min 3 points) before running custom-field forecast
   const handleAnalyzeCustom = async () => {
     setCustomError('');
-    // If user hasn't clicked a point yet, fall back to the current region center so the button always works
-    let pts = drawnPoints;
-    if (pts.length === 0) {
-      const cfg = REGIONS[region] || REGIONS.ZAN;
-      pts = [cfg.center];
-      setDrawnPoints(pts);
+    if (drawnPoints.length < 3) {
+      setCustomError(
+        isAr
+          ? 'يرجى رسم مضلع صالح لأرضك أولاً (اضغط 3 نقاط على الأقل على الخريطة أو ارفع ملف GeoJSON).'
+          : 'Please draw a valid field polygon first (click at least 3 points on the map or upload a GeoJSON polygon).'
+      );
+      return;
     }
-    const avgLat = pts.reduce((s, p) => s + p[0], 0) / pts.length;
-    const avgLon = pts.reduce((s, p) => s + p[1], 0) / pts.length;
-    const safeFeddan = Math.max(0.1, Number(customAreaFeddan) || 1.0);
-    const areaM2 = Math.min(450000000, Math.max(100, safeFeddan * 4200));
+
+    const avgLat = drawnPoints.reduce((s, p) => s + p[0], 0) / drawnPoints.length;
+    const avgLon = drawnPoints.reduce((s, p) => s + p[1], 0) / drawnPoints.length;
+    const polyM2 = computePolygonAreaM2(drawnPoints);
+    const areaM2 = customAreaFeddan > 0 ? Math.min(450000000, Math.max(100, customAreaFeddan * 4200)) : polyM2;
 
     setCustomLoading(true);
     try {
@@ -338,8 +338,8 @@ export default function StressMapView({
       console.error(e);
       setCustomError(
         isAr
-          ? 'تعذر التحليل — تأكد من اختيار نقطة داخل مصر وجرب مرة أخرى.'
-          : 'Analysis failed — please ensure the pin is inside Egypt and try again.'
+          ? 'تعذر التحليل — تأكد أن المضلع داخل مصر وجرب مرة أخرى.'
+          : 'Analysis failed — ensure the polygon is inside Egypt and try again.'
       );
     } finally {
       setCustomLoading(false);
@@ -359,23 +359,39 @@ export default function StressMapView({
           const pts = geom.coordinates[0].map(([lon, lat]) => [lat, lon]);
           setDrawnPoints(pts);
           setCustomAreaFeddan(Number((computePolygonAreaM2(pts) / 4200).toFixed(2)));
+          setCustomError('');
           mapRef.current?.flyTo(pts[0], 15);
-        } else if (geom.type === 'Point') {
-          const pt = [geom.coordinates[1], geom.coordinates[0]];
-          setDrawnPoints([pt]);
-          mapRef.current?.flyTo(pt, 15);
+        } else {
+          setCustomError(isAr ? 'يرجى رفع ملف GeoJSON من نوع Polygon (3 نقاط على الأقل).' : 'Please upload a GeoJSON Polygon (at least 3 points).');
         }
       } catch {
-        alert(isAr ? 'ملف GeoJSON غير صالح' : 'Invalid GeoJSON file');
+        setCustomError(isAr ? 'ملف GeoJSON غير صالح.' : 'Invalid GeoJSON file.');
       }
     };
     reader.readAsText(file);
   };
 
   const weather = overview?.regional_weather;
+  const latestDateLabel = fields[0]?.date_t ? fields[0].date_t : '2024-09';
 
   return (
     <div className="space-y-4">
+      {/* Beta Governorate Empty-State Explanation */}
+      {!isDatasetRegion && (
+        <div
+          className="rounded-2xl px-4 py-3 border flex items-start gap-2.5 text-xs sm:text-sm"
+          style={{ borderColor: 'rgba(6, 147, 201, 0.35)', background: 'var(--bg-elevated)' }}
+        >
+          <Info size={18} className="text-[#0693C9] shrink-0 mt-0.5" />
+          <div>
+            <strong>{isAr ? 'وضع رسم الأرض التجريبي:' : 'Draw-Your-Field Beta:'}</strong>{' '}
+            {isAr
+              ? `لا توجد حقول مرصودة مسبقاً في ${REGIONS[region]?.ar}. اضغط 3 نقاط على الأقل على الخريطة لرسم حدود أرضك وتشغيل التقدير.`
+              : `No pre-mapped parcels exist in ${REGIONS[region]?.en} yet. Click at least 3 points on the map to outline your field and run an estimate.`}
+          </div>
+        </div>
+      )}
+
       {weather?.heatwave_alert && (
         <div
           className="rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border"
@@ -385,7 +401,9 @@ export default function StressMapView({
             <AlertTriangle size={18} className="text-amber-600 shrink-0" />
             <span>{isAr ? weather.message_ar : weather.message_en}</span>
           </div>
-          <span className="text-xs font-mono opacity-75">Open-Meteo 7d</span>
+          <span className="text-xs font-mono opacity-75">
+            {weather.source === 'open-meteo-live' ? 'Open-Meteo 7d' : 'Fallback Climatology'}
+          </span>
         </div>
       )}
 
@@ -394,6 +412,7 @@ export default function StressMapView({
         <div className="flex flex-wrap items-center gap-2">
           {onChangeRegion && (
             <button
+              type="button"
               onClick={onChangeRegion}
               className="text-xs font-semibold px-3.5 py-2 rounded-xl rayy-card flex items-center gap-1.5 hover:border-[#0693C9]"
             >
@@ -402,32 +421,39 @@ export default function StressMapView({
             </button>
           )}
 
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="text-xs font-semibold px-3.5 py-2 rounded-xl rayy-card outline-none"
-          >
-            <option value="ALL">{tr.filterStatus}: {tr.all}</option>
-            <option value="urgent">{isAr ? STATUS_META.urgent.ar : STATUS_META.urgent.en}</option>
-            <option value="monitor">{isAr ? STATUS_META.monitor.ar : STATUS_META.monitor.en}</option>
-            <option value="wait">{isAr ? STATUS_META.wait.ar : STATUS_META.wait.en}</option>
-            <option value="harvest">{isAr ? STATUS_META.harvest.ar : STATUS_META.harvest.en}</option>
-          </select>
+          {isDatasetRegion && (
+            <>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                aria-label={tr.filterStatus}
+                className="text-xs font-semibold px-3.5 py-2 rounded-xl rayy-card outline-none"
+              >
+                <option value="ALL">{tr.filterStatus}: {tr.all}</option>
+                <option value="urgent">{isAr ? STATUS_META.urgent.ar : STATUS_META.urgent.en}</option>
+                <option value="monitor">{isAr ? STATUS_META.monitor.ar : STATUS_META.monitor.en}</option>
+                <option value="wait">{isAr ? STATUS_META.wait.ar : STATUS_META.wait.en}</option>
+                <option value="harvest">{isAr ? STATUS_META.harvest.ar : STATUS_META.harvest.en}</option>
+              </select>
 
-          <select
-            value={cropFilter}
-            onChange={(e) => setCropFilter(e.target.value)}
-            className="text-xs font-semibold px-3.5 py-2 rounded-xl rayy-card outline-none"
-          >
-            <option value="ALL">{tr.filterCrop}: {tr.all}</option>
-            {Object.keys(CROPS_AR).map((c) => (
-              <option key={c} value={c}>
-                {isAr ? CROPS_AR[c] : c}
-              </option>
-            ))}
-          </select>
+              <select
+                value={cropFilter}
+                onChange={(e) => setCropFilter(e.target.value)}
+                aria-label={tr.filterCrop}
+                className="text-xs font-semibold px-3.5 py-2 rounded-xl rayy-card outline-none"
+              >
+                <option value="ALL">{tr.filterCrop}: {tr.all}</option>
+                {Object.keys(CROPS_AR).map((c) => (
+                  <option key={c} value={c}>
+                    {formatCrop(c, lang)}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
 
           <button
+            type="button"
             onClick={() => setBasemap((b) => (b === 'satellite' ? 'street' : 'satellite'))}
             className="text-xs font-semibold px-3.5 py-2 rounded-xl rayy-card flex items-center gap-1.5 hover:opacity-85"
           >
@@ -439,13 +465,17 @@ export default function StressMapView({
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-xs font-mono opacity-65">
-            {loading ? '...' : `${fields.length} ${isAr ? 'حقل بحدوده' : 'parcels'}`}
-          </span>
+          {isDatasetRegion && (
+            <span className="text-xs font-mono opacity-70">
+              {loading ? '...' : `${fields.length} ${isAr ? 'حقل (2024)' : 'parcels (2024)'}`}
+            </span>
+          )}
           <button
+            type="button"
             onClick={() => {
               setDrawMode((d) => !d);
               setCustomResult(null);
+              setCustomError('');
             }}
             className={`text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 font-bold ${
               drawMode ? 'bg-sky-500 text-white' : 'rayy-btn-primary'
@@ -463,7 +493,7 @@ export default function StressMapView({
           <div
             ref={mapElRef}
             style={{
-              height: mode === 'farmer' ? '540px' : '600px',
+              height: mode === 'farmer' ? '480px' : '560px',
               width: '100%',
               cursor: drawMode ? 'crosshair' : 'grab',
             }}
@@ -482,26 +512,30 @@ export default function StressMapView({
               ))}
             </div>
 
-            <div className="flex items-center gap-2.5 flex-1 max-w-sm">
-              <button
-                onClick={() => setPlaying((p) => !p)}
-                className="p-1.5 rounded-lg rayy-elevated"
-                title="Play / Pause Time Slider"
-              >
-                {playing ? <Pause size={13} /> : <Play size={13} />}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={Math.max(0, sliderSteps.length - 1)}
-                value={stepIdx}
-                onChange={(e) => setStepIdx(Number(e.target.value))}
-                className="flex-1 accent-[#00A669]"
-              />
-              <span className="text-xs font-mono font-bold min-w-[72px] text-center px-2 py-0.5 rounded-lg rayy-elevated">
-                {activeMonth === 'latest' ? (isAr ? 'الأحدث' : 'Latest') : activeMonth}
-              </span>
-            </div>
+            {isDatasetRegion && (
+              <div className="flex items-center gap-2.5 flex-1 max-w-sm">
+                <button
+                  type="button"
+                  onClick={() => setPlaying((p) => !p)}
+                  className="p-1.5 rounded-lg rayy-elevated"
+                  aria-label={playing ? 'Pause timeline' : 'Play timeline'}
+                >
+                  {playing ? <Pause size={13} /> : <Play size={13} />}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(0, sliderSteps.length - 1)}
+                  value={stepIdx}
+                  onChange={(e) => setStepIdx(Number(e.target.value))}
+                  aria-label={tr.timeSlider}
+                  className="flex-1 accent-[#00A669]"
+                />
+                <span className="text-xs font-mono font-bold min-w-[92px] text-center px-2 py-0.5 rounded-lg rayy-elevated">
+                  {activeMonth === 'latest' ? latestDateLabel : activeMonth}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -511,13 +545,16 @@ export default function StressMapView({
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base flex items-center gap-2">
                 <MapPin size={18} className="text-[#0693C9]" />
-                {isAr ? 'ارسم أرضك وحللها لايف' : 'Draw / Pin Your Field'}
+                {isAr ? 'ارسم حدود أرضك' : 'Draw Your Field Polygon'}
               </h3>
               {drawnPoints.length > 0 && (
                 <button
+                  type="button"
                   onClick={() => {
                     setDrawnPoints([]);
+                    setCustomAreaFeddan(0);
                     setCustomResult(null);
+                    setCustomError('');
                   }}
                   className="text-xs text-red-500 flex items-center gap-1"
                 >
@@ -529,8 +566,8 @@ export default function StressMapView({
 
             <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
               {isAr
-                ? 'اضغط على الخريطة لتحديد نقطة أو ارسم 3 نقاط لتكوين حدود أرضك، أو ارفع ملف GeoJSON.'
-                : 'Click on the map to drop a pin or click 3+ points to outline your field, or upload GeoJSON.'}
+                ? 'اضغط على 3 نقاط على الأقل على الخريطة لتحديد حدود أرضك (Polygon) أو ارفع ملف GeoJSON، ثم شغّل التحليل.'
+                : 'Click at least 3 points on the map to outline your field polygon (or upload GeoJSON), then run the forecast.'}
             </p>
 
             <div className="flex items-center justify-between">
@@ -539,8 +576,8 @@ export default function StressMapView({
                 {isAr ? 'رفع GeoJSON' : 'Upload GeoJSON'}
                 <input type="file" accept=".geojson,.json" onChange={handleGeoJsonUpload} className="hidden" />
               </label>
-              <span className="text-xs font-mono opacity-65">
-                {drawnPoints.length} {isAr ? 'نقطة' : 'pts'}
+              <span className={`text-xs font-mono font-bold ${drawnPoints.length >= 3 ? 'text-[#00A669]' : 'text-amber-600'}`}>
+                {drawnPoints.length} / 3+ {isAr ? 'نقاط' : 'pts'}
               </span>
             </div>
 
@@ -554,19 +591,20 @@ export default function StressMapView({
                 >
                   {Object.keys(CROPS_AR).map((c) => (
                     <option key={c} value={c}>
-                      {isAr ? CROPS_AR[c] : c}
+                      {formatCrop(c, lang)}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="text-xs opacity-65 block mb-1">{isAr ? 'المساحة (فدان)' : 'Area (Feddan)'}</label>
+                <label className="text-xs opacity-65 block mb-1">{isAr ? 'المساحة المرسومة (فدان)' : 'Drawn Area (Feddan)'}</label>
                 <input
                   type="number"
                   step="0.25"
                   min="0.1"
-                  value={customAreaFeddan}
-                  onChange={(e) => setCustomAreaFeddan(Number(e.target.value))}
+                  value={customAreaFeddan || ''}
+                  placeholder="—"
+                  onChange={(e) => setCustomAreaFeddan(Math.max(0, Number(e.target.value)))}
                   className="w-full px-2.5 py-2 rounded-xl rayy-elevated text-xs font-mono"
                 />
               </div>
@@ -597,6 +635,7 @@ export default function StressMapView({
             </div>
 
             <button
+              type="button"
               disabled={customLoading}
               onClick={handleAnalyzeCustom}
               className="w-full py-2.5 rayy-btn-primary text-xs flex items-center justify-center gap-2 disabled:opacity-40"
@@ -604,7 +643,9 @@ export default function StressMapView({
               <Sparkles size={15} />
               {customLoading
                 ? isAr ? 'جاري التحليل...' : 'Analyzing...'
-                : isAr ? 'تحليل الأرض بالأقمار الصناعية' : 'Run Satellite Forecast'}
+                : backendMode === 'live'
+                ? isAr ? 'تشغيل توقع النموذج للمضلع المرسوم' : 'Run Model Forecast for Polygon'
+                : isAr ? 'حساب التقدير المحلي للمضلع المرسوم' : 'Run Local Estimate for Polygon'}
             </button>
 
             {customError && (
@@ -621,13 +662,20 @@ export default function StressMapView({
                       ? STATUS_META[customResult.alert.status]?.ar
                       : STATUS_META[customResult.alert.status]?.en}
                   </span>
-                  <span className="font-mono font-bold">ΔNDMI: {customResult.pred_d_ndmi}</span>
+                  <span dir="ltr" className="font-mono font-bold">ΔNDMI: {customResult.pred_d_ndmi}</span>
+                </div>
+                <div className="text-[11px] font-mono opacity-75">
+                  {customResult._source === 'backend-live'
+                    ? isAr ? 'المصدر: نموذج Rayy AI (خادم FastAPI) + طقس Open-Meteo' : 'Source: Rayy AI FastAPI Ensemble + Open-Meteo'
+                    : isAr ? 'المصدر: تقدير محلي في المتصفح (بيانات 2024 + طقس Open-Meteo)' : 'Source: Local browser estimate (2024 anchor + Open-Meteo)'}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="p-2.5 rounded-xl" style={{ background: 'var(--bg-card)' }}>
                     <div className="opacity-65">{tr.daysLeft}</div>
                     <div className="font-bold font-mono text-base mt-0.5">
-                      {customResult.days_to_thirst.days_to_urgent
+                      {customResult.days_to_thirst.days_to_urgent === 0
+                        ? tr.now
+                        : customResult.days_to_thirst.days_to_urgent
                         ? `${customResult.days_to_thirst.days_to_urgent} ${tr.days}`
                         : isAr ? 'آمن' : 'Safe'}
                     </div>
