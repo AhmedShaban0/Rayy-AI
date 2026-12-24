@@ -22,6 +22,10 @@
 </p>
 
 <p align="center">
+  🌐 <strong>Live Demo:</strong> <a href="https://rayy-ai.vercel.app/">https://rayy-ai.vercel.app/</a>
+</p>
+
+<p align="center">
   <img src="docs/banners/rayy_ai_hero_poster.jpg" alt="Rayy AI — When Will the Field Get Thirsty? Poster" width="100%" />
 </p>
 
@@ -273,7 +277,7 @@ Every satellite pass is converted into an actionable 3-tier decision protected b
 - **`/calculator` — Smart Irrigation & Water Savings Calculator:** Feddan/Qirat/$m^2$ Flood-vs-Sprinkler-vs-Drip water & diesel cost comparison + Regional Smart Scheduling Water Savings KPI.
 - **`/alerts` — WhatsApp Alerts & Few-Shot FEDA Monitor:** Farmer alert subscriptions (WhatsApp / Telegram / SMS webhook-ready) + regional Human-in-the-Loop FEDA calibration progress tracker.
 
-### Key FastAPI Endpoints (`http://127.0.0.1:8000/docs`)
+### Key FastAPI Endpoints (`/docs` when running the backend)
 
 | Method | Endpoint | Description |
 | :---: | :--- | :--- |
@@ -296,7 +300,12 @@ pip install -r requirements.txt
 cd web && npm install
 ```
 
-### Launch Full-Stack Rayy AI Platform
+### Production Deployment (Vercel + Render)
+- **Default (Same-Origin Rewrite):** `web/vercel.json` proxies `/api/*` directly to your Render FastAPI service (`https://<RENDER_APP>.onrender.com/api/*`), avoiding CORS surprises while keeping SPA routing intact.
+- **Alternative Env Var:** You can also set `VITE_API_BASE_URL=https://<RENDER_APP>.onrender.com/api` in Vercel Project Settings.
+- **Graceful Static Fallback:** If the Render free-tier backend is asleep or unreachable, the site automatically loads the saved 2024 snapshots (`web/public/static-api/`), live Open-Meteo weather, and local browser estimates, and displays an honest banner stating so.
+
+### Local Development — Launch Full-Stack Rayy AI Platform
 ```powershell
 # One-click Windows PowerShell launcher (starts FastAPI :8000 + React Vite :5173)
 .\start_rayy_ai.ps1
