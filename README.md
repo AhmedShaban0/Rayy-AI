@@ -13,6 +13,12 @@
 </p>
 
 <p align="center">
+  <a href="https://rayy-ai.vercel.app/"><img src="https://img.shields.io/badge/🌐_Live_Website-rayy--ai.vercel.app-00A669?style=for-the-badge" alt="Live Website" /></a>
+  <a href="https://rayy-ai.vercel.app/map"><img src="https://img.shields.io/badge/🛰️_Satellite_Stress_Map-Explore_Now-0277BD?style=for-the-badge" alt="Satellite Stress Map" /></a>
+  <a href="https://rayy-ai.vercel.app/calculator"><img src="https://img.shields.io/badge/💧_Water_%26_Fuel_Calculator-Try_Live-0B1528?style=for-the-badge" alt="Water Calculator" /></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Python-3.12%2B-0277BD?style=flat-square&logo=python&logoColor=white" alt="Python" />
   <img src="https://img.shields.io/badge/FastAPI-REST%20API-00A669?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/React%20%2B%20Vite-Tailwind%20%2B%20Leaflet-0693C9?style=flat-square&logo=react&logoColor=white" alt="React" />
@@ -22,12 +28,10 @@
 </p>
 
 <p align="center">
-  🌐 <strong>Live Demo:</strong> <a href="https://rayy-ai.vercel.app/">https://rayy-ai.vercel.app/</a>
-</p>
-
-<p align="center">
   <img src="docs/banners/rayy_ai_hero_poster.jpg" alt="Rayy AI — When Will the Field Get Thirsty? Poster" width="100%" />
 </p>
+
+> 🌐 **Try the Live Web Platform:** **[https://rayy-ai.vercel.app](https://rayy-ai.vercel.app/)** — Interactive Arabic/English Satellite Stress Map, Draw-Your-Own-Field across Egypt, What-If Climate Simulator, Priority Queue, and Feddan Water & Diesel Savings Calculator.
 
 ---
 
@@ -35,7 +39,7 @@
 
 - [1. Problem & Motivation](#1-problem--motivation)
 - [2. Data Sources & Study Regions](#2-data-sources--study-regions)
-- [3. System Architecture](#3-system-architecture)
+- [3. End-to-End ML Pipeline & How Prediction Works](#3-end-to-end-ml-pipeline--how-prediction-works)
 - [4. Exploratory Data Analysis & Crop Phenology](#4-exploratory-data-analysis--crop-phenology)
 - [5. Stage 1 — Crop Classification, Transfer & Shift-Aware FEDA](#5-stage-1--crop-classification-transfer--shift-aware-feda)
 - [6. Stage 2 — ΔNDMI Forecasting, Conformal Intervals & Explainability](#6-stage-2--δndmi-forecasting-conformal-intervals--explainability)
@@ -76,11 +80,25 @@ Agriculture consumes over **80% of Egypt's freshwater resources**, yet most smal
 
 ---
 
-## 3. System Architecture & How Prediction Works
+## 3. End-to-End ML Pipeline & How Prediction Works
 
 <p align="center">
-  <img src="docs/banners/rayy_ai_prediction_flow.png" alt="From Satellite Pixels to Irrigation Decisions — Rayy AI Prediction Flow" width="100%" />
+  <img src="docs/banners/rayy_ai_ml_pipeline.jpg" alt="Rayy AI End-to-End ML Pipeline" width="100%" />
 </p>
+
+### Step-by-Step Pipeline Walkthrough
+
+1. **Stage 0 · Multi-Source Satellite & Weather Fusion (`src/ingestion/`):**
+   - Extracts cloud-masked **Sentinel-2 L2A** optical/moisture time series (`NDVI`, `NDRE`, `NDMI`, `MSI`) at 10–20m resolution per parcel polygon from **FAO WaPOR** (`1,525` fields in 2024 + `377` cross-year fields in 2023).
+   - Joins daily **Open-Meteo** meteorological history (`ET0`, `Tmax`, `Tmin`, precipitation) and builds **`50,759` strictly causal consecutive satellite-pass pairs** $(t_0 \to t_1)$ where every feature is computed strictly at or before $t_0$ — **zero future data leakage**.
+2. **Stage 1 · Crop Classification & Shift-Aware FEDA (`src/classification/`):**
+   - Aggregates seasonal phenology & curve-shape features per field (`features_2024.csv`) and trains a grouped 5-fold `HistGradientBoosting` classifier (`~0.945` Macro F1).
+   - When deploying to an unseen agro-ecological region (e.g., Nile Delta → Middle Egypt / Mallawi), applies **Shift-Aware Daumé III FEDA** with adaptive shrinkage to bridge domain shift using just **20% target-region labels**.
+3. **Stage 2 · Strictly Causal ΔNDMI Forecasting (`src/forecasting/`):**
+   - Engineers **38 past-only features** (red-edge stress `NDRE`, drying velocity $d\text{NDMI}/dt$, moisture acceleration, causal running-peak phenology ratios, canopy-moisture coupling, 12-day water balance, and gap-scaled $ET_0$).
+   - Runs a weighted boosting ensemble (`0.45 LGBM-L1 + 0.35 LGBM-L2 + 0.20 HistGB-L1`) alongside a dedicated sharp-drying (`ΔNDMI < -0.10`) `LGBMClassifier` (`F1 0.690`).
+4. **Stage 3 · Uncertainty, Safety & Decision Platform (`api/` + `web/`):**
+   - Wraps every forecast in region-calibrated **90% Split Conformal prediction intervals**, filters harvest senescence via the **Causal Harvest Guard**, computes **Exact TreeSHAP** drivers, and translates outputs into **FAO-56 pump hours, water/diesel savings, and Arabic/English WhatsApp alerts** on **[rayy-ai.vercel.app](https://rayy-ai.vercel.app/)**.
 
 ```mermaid
 flowchart LR
@@ -146,7 +164,11 @@ Different crops exhibit distinct seasonal spectral trajectories in **NDVI** (can
 
 ## 5. Stage 1 — Crop Classification, Transfer & Shift-Aware FEDA
 
-### Key Findings
+<p align="center">
+  <img src="docs/banners/rayy_ai_stage1_feda.jpg" alt="Rayy AI Stage 1 — Crop Classification & Shift-Aware FEDA Domain Adaptation" width="100%" />
+</p>
+
+### How Stage 1 Works & Key Findings
 - **In-Region Classification (Grouped 5-Fold CV, zero field leakage):** `HistGradientBoosting` trained on rich phenological curve features achieves **`~0.945` Macro F1**.
 - **Cross-Region Spatial Transfer:** Direct zero-shot transfer drops sharply on **Mallawi (`0.570`)** due to climate, phenology timing, and crop-mix domain shift between the Delta and Middle Egypt.
 - **Shift-Aware Daumé III FEDA Calibration:** Augmenting feature space into shared + domain-specific components with adaptive shrinkage boosts accuracy dramatically using just **20% target-region labels**:
@@ -190,6 +212,10 @@ Different crops exhibit distinct seasonal spectral trajectories in **NDVI** (can
 ---
 
 ## 6. Stage 2 — ΔNDMI Forecasting, Conformal Intervals & Explainability
+
+<p align="center">
+  <img src="docs/banners/rayy_ai_stage2_forecasting.jpg" alt="Rayy AI Stage 2 — Strictly Causal ΔNDMI Forecasting, 90% Conformal & Harvest Guard" width="100%" />
+</p>
 
 ### Strictly Causal Past-Only Ensemble
 We engineer **38 strictly causal features** (red-edge `NDRE`, daily moisture rates, $\Delta\text{NDMI}$ acceleration, causal running-peak phenology ratios, canopy-moisture coupling, past 12-day water balance, and gap-scaled $ET_0$) across **50,759 field-pass pairs**.
@@ -264,6 +290,8 @@ Every satellite pass is converted into an actionable 3-tier decision protected b
 ---
 
 ## 8. Rayy AI Full-Stack Web Platform & API
+
+> 🚀 **Live Deployed App:** **[https://rayy-ai.vercel.app](https://rayy-ai.vercel.app/)** — Try the [Interactive Map](https://rayy-ai.vercel.app/map), [Priority Queue](https://rayy-ai.vercel.app/queue), [Water & Fuel Calculator](https://rayy-ai.vercel.app/calculator), and [WhatsApp Alerts](https://rayy-ai.vercel.app/alerts).
 
 <p align="center">
   <img src="docs/banners/rayy_ai_platform_mockup.png" alt="Rayy AI Satellite Stress Map & Arabic Farmer Alerts" width="100%" />
