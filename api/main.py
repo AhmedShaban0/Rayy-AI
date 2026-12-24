@@ -31,6 +31,7 @@ from src.forecasting.advanced_analytics import (
     compute_irrigation_comparison,
     compute_peer_benchmark,
     compute_regional_water_savings_kpi,
+    delete_alert_subscription,
     detect_irrigation_events,
     fetch_heatwave_overlay,
     get_crop_feedback_summary,
@@ -60,7 +61,13 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://rayy-ai.vercel.app",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+    ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -138,7 +145,10 @@ class AppState:
             "alert_status": [a["status"] for a in alerts],
             "low_confidence": [a["low_confidence"] for a in alerts],
         })
-        return out.sort_values(["alert_level", "p_stress", "pred_d_ndmi"], ascending=[False, False, True]).reset_index(drop=True)
+        return out.sort_values(
+            ["alert_level", "harvest_guarded", "p_stress", "pred_d_ndmi"],
+            ascending=[False, True, False, True],
+        ).reset_index(drop=True)
 
     def get_snapshot(self, month: str = "latest") -> pd.DataFrame:
         if month in self._snapshot_cache:
@@ -345,6 +355,13 @@ def field_detail(
     )
 
     dtt = estimate_days_to_thirst(st.fc_bundle, pair_row, pred_crop)
+    # Reconcile Days-to-Thirst with current alert status so they never contradict
+    if alert["status"] == "urgent" and not harvest_guarded:
+        if dtt["days_to_urgent"] is None or dtt["days_to_urgent"] > int(pair_row["gap_days"]):
+            dtt["days_to_urgent"] = 0
+    elif alert["status"] == "wait":
+        if dtt["days_to_urgent"] is not None and dtt["days_to_urgent"] <= 5:
+            dtt["days_to_urgent"] = None
     raw_drivers = local_treeshap_drivers(st.fc_bundle, X, top_k=5)
     drivers = translate_shap_drivers(raw_drivers)
 
@@ -386,6 +403,7 @@ def field_detail(
         days_to_urgent=dtt["days_to_urgent"],
         pump_minutes=pump_mins,
         heatwave_msg_ar=heatwave["message_ar"] if heatwave["heatwave_alert"] else "",
+        heatwave_msg_en=heatwave["message_en"] if heatwave["heatwave_alert"] else "",
     )
 
     return {
@@ -473,7 +491,7 @@ def custom_field(req: CustomFieldRequest) -> dict[str, Any]:
 def priority_queue(
     region: str = Query("ALL"),
     status: str = Query("ALL"),
-    top: int = Query(50, ge=5, le=500),
+    top: int = Query(100, ge=5, le=2000),
 ) -> dict[str, Any]:
     st = get_state()
     df = st.latest_scored
@@ -496,12 +514,13 @@ def export_priority_queue(region: str = Query("ALL")) -> StreamingResponse:
     st = get_state()
     df = st.latest_scored if region == "ALL" else st.latest_scored[st.latest_scored["area"] == region]
     buf = io.StringIO()
+    buf.write("\ufeff")  # UTF-8 BOM so Arabic opens cleanly in Excel
     df.to_csv(buf, index=False)
     buf.seek(0)
     filename = f"rayy_ai_priority_queue_{region}.csv"
     return StreamingResponse(
         iter([buf.getvalue()]),
-        media_type="text/csv",
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
@@ -530,13 +549,24 @@ def get_subscriptions() -> dict[str, Any]:
 
 @app.post("/api/alerts/subscribe")
 def subscribe_alert(req: SubscriptionRequest) -> dict[str, Any]:
-    return save_alert_subscription(
-        field_id=req.field_id,
-        farmer_name=req.farmer_name,
-        phone=req.phone,
-        channel=req.channel,
-        threshold=req.threshold,
-    )
+    try:
+        return save_alert_subscription(
+            field_id=req.field_id,
+            farmer_name=req.farmer_name,
+            phone=req.phone,
+            channel=req.channel,
+            threshold=req.threshold,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.delete("/api/alerts/subscriptions/{sub_id}")
+def remove_subscription(sub_id: int) -> dict[str, Any]:
+    try:
+        return delete_alert_subscription(sub_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
 
 
 @app.post("/api/alerts/dispatch")
@@ -552,4 +582,5 @@ def dispatch_alert(req: DispatchRequest) -> dict[str, Any]:
         pump_minutes=pump_mins,
         phone=req.phone,
         heatwave_msg_ar=detail["heatwave_overlay"]["message_ar"] if detail["heatwave_overlay"]["heatwave_alert"] else "",
+        heatwave_msg_en=detail["heatwave_overlay"]["message_en"] if detail["heatwave_overlay"]["heatwave_alert"] else "",
     )

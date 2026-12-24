@@ -286,8 +286,10 @@ def compute_peer_benchmark(
         summary_ar = f"رطوبة أرضك أعلى من {int(round(percentile))}% من حقول الـ{crop_ar} المجاورة في {reg_ar} (وضع ممتاز)."
     else:
         status = "aligned_with_peers"
-        summary_en = f"Moisture is aligned with neighboring {crop} fields in {reg_en} (percentile {int(round(percentile))}%)."
-        summary_ar = f"رطوبة أرضك متوافقة مع متوسط حقول الـ{crop_ar} المجاورة في {reg_ar} (نسبة {int(round(percentile))}%)."
+        p_int = int(round(percentile))
+        suffix = "th" if 11 <= (p_int % 100) <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(p_int % 10, "th")
+        summary_en = f"Moisture is aligned with neighboring {crop} fields in {reg_en} ({p_int}{suffix} percentile)."
+        summary_ar = f"رطوبة أرضك متوافقة مع متوسط حقول الـ{crop_ar} المجاورة في {reg_ar} (نسبة {p_int}%)."
 
     return {
         "peer_count": int(len(peers)),
@@ -321,12 +323,21 @@ def fetch_heatwave_overlay(lat: float, lon: float, season: str = "summer") -> di
     try:
         resp = requests.get(url, timeout=4.5)
         resp.raise_for_status()
-        daily = resp.json().get("daily", {})
-        dates = daily.get("time", [])
-        tmaxs = [float(x) if x is not None else 30.0 for x in daily.get("temperature_2m_max", [])]
-        tmins = [float(x) if x is not None else 18.0 for x in daily.get("temperature_2m_min", [])]
-        precips = [float(x) if x is not None else 0.0 for x in daily.get("precipitation_sum", [])]
-        et0s = [float(x) if x is not None else 5.0 for x in daily.get("et0_fao_evapotranspiration", [])]
+        payload = resp.json()
+        daily = payload.get("daily", {}) if isinstance(payload, dict) else {}
+        dates = daily.get("time", []) or []
+        raw_tmax = daily.get("temperature_2m_max", []) or []
+        raw_tmin = daily.get("temperature_2m_min", []) or []
+        raw_precip = daily.get("precipitation_sum", []) or []
+        raw_et0 = daily.get("et0_fao_evapotranspiration", []) or []
+        if not dates or not raw_tmax or not raw_et0:
+            raise ValueError("Empty daily forecast from Open-Meteo")
+        tmaxs = [float(x) for x in raw_tmax if x is not None]
+        tmins = [float(x) for x in raw_tmin if x is not None]
+        precips = [float(x) if x is not None else 0.0 for x in raw_precip]
+        et0s = [float(x) for x in raw_et0 if x is not None]
+        if len(tmaxs) < len(dates) or len(et0s) < len(dates):
+            raise ValueError("Incomplete Open-Meteo daily series")
     except Exception:
         source = "regional-fallback"
         today = datetime.now(timezone.utc)
@@ -348,11 +359,12 @@ def fetch_heatwave_overlay(lat: float, lon: float, season: str = "summer") -> di
         for d, tx, tn, pr, et in zip(dates, tmaxs, tmins, precips, et0s)
     ]
 
-    peak_tmax = max(tmaxs) if tmaxs else 30.0
-    total_et0 = sum(et0s)
-    total_precip = sum(precips)
+    # Compute summaries strictly from the displayed daily rows so summary ALWAYS matches table
+    peak_tmax = max((d["tmax_c"] for d in days), default=30.0)
+    total_et0 = round(sum(d["et0_mm"] for d in days), 1)
+    total_precip = round(sum(d["precip_mm"] for d in days), 1)
     hot_threshold = 37.5 if season == "summer" else 28.0
-    hot_days = sum(1 for t in tmaxs if t >= hot_threshold)
+    hot_days = sum(1 for d in days if d["tmax_c"] >= hot_threshold)
 
     if peak_tmax >= 39.0 or hot_days >= 3 or total_et0 >= 48.0:
         level = "high"
@@ -734,36 +746,74 @@ def build_alert_dispatch(
     pump_minutes: float,
     phone: str = "",
     heatwave_msg_ar: str = "",
+    heatwave_msg_en: str = "",
 ) -> dict[str, Any]:
-    """Generate WhatsApp Click-to-Send link & Webhook-ready Arabic/English alert message."""
+    """Generate WhatsApp Click-to-Send link & Webhook-ready Arabic & English alert messages."""
     crop_ar = CROP_NAMES_AR.get(str(crop).lower(), crop)
+    crop_en = str(crop).capitalize()
     reg_ar = REGION_META.get(area, {}).get("name_ar", area)
+    reg_en = REGION_META.get(area, {}).get("name_en", area)
     status_ar = {
         "urgent": "🔴 ري عاجل مطلوب",
         "monitor": "🟡 راقب الأرض قريباً",
         "wait": "🟢 الرطوبة ممتازة — انتظر",
     }.get(alert_status, alert_status)
+    status_en = {
+        "urgent": "🔴 Urgent Irrigation Needed",
+        "monitor": "🟡 Monitor Field Soon",
+        "wait": "🟢 Healthy Moisture — Wait",
+    }.get(alert_status, alert_status)
 
-    days_line = f"⏱️ متبقي تقريباً {days_to_urgent} يوم للوصول للإجهاد." if days_to_urgent else "✅ لا يوجد إجهاد حاد متوقع خلال الأسبوع القادم."
-    hw_line = f"\n🌡️ {heatwave_msg_ar}" if heatwave_msg_ar else ""
+    if alert_status == "urgent":
+        days_line_ar = "⏱️ الإجهاد المائي متوقع فوراً — يُنصح بالري الآن."
+        days_line_en = "⏱️ Water stress imminent — irrigate as soon as possible."
+    elif days_to_urgent:
+        days_line_ar = f"⏱️ متبقي تقريباً {days_to_urgent} يوم للوصول للإجهاد."
+        days_line_en = f"⏱️ Estimated ~{days_to_urgent} days until stress threshold."
+    else:
+        days_line_ar = "✅ لا يوجد إجهاد حاد متوقع خلال الأسبوع القادم."
+        days_line_en = "✅ No sharp water stress expected over the coming week."
+
+    hw_line_ar = f"\n🌡️ {heatwave_msg_ar}" if heatwave_msg_ar else ""
+    hw_line_en = f"\n🌡️ {heatwave_msg_en}" if heatwave_msg_en else ""
 
     msg_ar = (
         f"🌱 تنبيه Rayy AI — حقل #{field_id} ({reg_ar})\n"
         f"المحصول: {crop_ar}\n"
         f"الحالة: {status_ar}\n"
-        f"{days_line}\n"
-        f"💧 مدة التشغيل المقترحة للطلمبة: ~{round(pump_minutes)} دقيقة{hw_line}"
+        f"{days_line_ar}\n"
+        f"💧 مدة التشغيل المقترحة للطلمبة: ~{round(pump_minutes)} دقيقة{hw_line_ar}"
+    )
+    msg_en = (
+        f"🌱 Rayy AI Alert — Field #{field_id} ({reg_en})\n"
+        f"Crop: {crop_en}\n"
+        f"Status: {status_en}\n"
+        f"{days_line_en}\n"
+        f"💧 Estimated pump runtime: ~{round(pump_minutes)} min{hw_line_en}"
     )
 
     clean_phone = "".join(ch for ch in phone if ch.isdigit())
-    encoded = urllib.parse.quote(msg_ar)
-    wa_url = f"https://wa.me/{clean_phone}?text={encoded}" if clean_phone else f"https://wa.me/?text={encoded}"
+    wa_url_ar = f"https://wa.me/{clean_phone}?text={urllib.parse.quote(msg_ar)}" if clean_phone else f"https://wa.me/?text={urllib.parse.quote(msg_ar)}"
+    wa_url_en = f"https://wa.me/{clean_phone}?text={urllib.parse.quote(msg_en)}" if clean_phone else f"https://wa.me/?text={urllib.parse.quote(msg_en)}"
 
     return {
         "message_ar": msg_ar,
-        "whatsapp_url": wa_url,
+        "message_en": msg_en,
+        "whatsapp_url": wa_url_ar,
+        "whatsapp_url_en": wa_url_en,
         "channels_supported": ["whatsapp_click_to_send", "whatsapp_cloud_webhook", "telegram_bot_webhook"],
     }
+
+
+def _normalize_eg_phone(phone: str) -> str:
+    digits = "".join(ch for ch in str(phone) if ch.isdigit())
+    if digits.startswith("20") and len(digits) == 12 and digits[2] == "1":
+        return f"+{digits}"
+    if digits.startswith("01") and len(digits) == 11 and digits[2] in "0125":
+        return f"+2{digits}"
+    if digits.startswith("1") and len(digits) == 10 and digits[1] in "0125":
+        return f"+20{digits}"
+    raise ValueError("Invalid Egyptian mobile number. Expected format: +201XXXXXXXXX (11 local digits).")
 
 
 def save_alert_subscription(
@@ -773,14 +823,24 @@ def save_alert_subscription(
     channel: str = "whatsapp",
     threshold: str = "urgent",
 ) -> dict[str, Any]:
-    """Persist farmer alert subscription locally (ready for external webhook/cron dispatch)."""
+    """Persist validated, deduplicated farmer alert subscription on the server."""
+    name_clean = farmer_name.strip()
+    if len(name_clean) < 2:
+        raise ValueError("Farmer/contact name is required (at least 2 characters).")
+    norm_phone = _normalize_eg_phone(phone)
+
     subs = _read_json_list(SUBSCRIPTIONS_FILE)
+    for existing in subs:
+        if int(existing.get("field_id", -1)) == int(field_id) and existing.get("phone") == norm_phone:
+            raise ValueError("A subscription for this phone number and field already exists.")
+
+    next_id = max((int(s.get("id", 0)) for s in subs), default=0) + 1
     entry = {
-        "id": len(subs) + 1,
+        "id": next_id,
         "created_at": datetime.now(timezone.utc).isoformat(),
         "field_id": int(field_id),
-        "farmer_name": farmer_name.strip() or "مزارع",
-        "phone": phone.strip(),
+        "farmer_name": name_clean,
+        "phone": norm_phone,
         "channel": channel,
         "threshold": threshold,
         "active": True,
@@ -789,6 +849,16 @@ def save_alert_subscription(
     SUBSCRIPTIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
     SUBSCRIPTIONS_FILE.write_text(json.dumps(subs, indent=2, ensure_ascii=False), encoding="utf-8")
     return {"subscription": entry, "total_subscriptions": len(subs)}
+
+
+def delete_alert_subscription(sub_id: int) -> dict[str, Any]:
+    subs = _read_json_list(SUBSCRIPTIONS_FILE)
+    new_subs = [s for s in subs if int(s.get("id", -1)) != int(sub_id)]
+    if len(new_subs) == len(subs):
+        raise KeyError(f"Subscription {sub_id} not found")
+    SUBSCRIPTIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    SUBSCRIPTIONS_FILE.write_text(json.dumps(new_subs, indent=2, ensure_ascii=False), encoding="utf-8")
+    return {"deleted_id": int(sub_id), "remaining": len(new_subs)}
 
 
 def list_alert_subscriptions() -> list[dict[str, Any]]:
