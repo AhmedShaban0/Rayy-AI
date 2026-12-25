@@ -285,6 +285,12 @@ Every satellite pass is converted into an actionable 3-tier decision protected b
 
 > 🚀 **Live Deployed App:** **[https://rayy-ai.vercel.app](https://rayy-ai.vercel.app/)** — Try the [Interactive Map](https://rayy-ai.vercel.app/map), [Priority Queue](https://rayy-ai.vercel.app/queue), [Water & Fuel Calculator](https://rayy-ai.vercel.app/calculator), and [WhatsApp Alerts](https://rayy-ai.vercel.app/alerts).
 
+<p align="center">
+  <img src="docs/banners/rayy_ai_platform_summary.png" alt="Rayy AI Web Platform at a Glance" width="100%" />
+</p>
+
+### Live Platform Screenshots
+
 <table>
   <tr>
     <td width="50%">
