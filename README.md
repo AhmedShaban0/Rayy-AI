@@ -294,7 +294,7 @@ Every satellite pass is converted into an actionable 3-tier decision protected b
 > 🚀 **Live Deployed App:** **[https://rayy-ai.vercel.app](https://rayy-ai.vercel.app/)** — Try the [Interactive Map](https://rayy-ai.vercel.app/map), [Priority Queue](https://rayy-ai.vercel.app/queue), [Water & Fuel Calculator](https://rayy-ai.vercel.app/calculator), and [WhatsApp Alerts](https://rayy-ai.vercel.app/alerts).
 
 <p align="center">
-  <img src="docs/banners/rayy_ai_platform_mockup.png" alt="Rayy AI Satellite Stress Map & Arabic Farmer Alerts" width="100%" />
+  <img src="docs/banners/rayy_ai_web_platform.jpg" alt="Rayy AI Full-Stack Web Platform & API" width="100%" />
 </p>
 
 ### Platform Pages & User Experience
