@@ -164,10 +164,6 @@ Different crops exhibit distinct seasonal spectral trajectories in **NDVI** (can
 
 ## 5. Stage 1 — Crop Classification, Transfer & Shift-Aware FEDA
 
-<p align="center">
-  <img src="docs/banners/rayy_ai_stage1_feda.jpg" alt="Rayy AI Stage 1 — Crop Classification & Shift-Aware FEDA Domain Adaptation" width="100%" />
-</p>
-
 ### How Stage 1 Works & Key Findings
 - **In-Region Classification (Grouped 5-Fold CV, zero field leakage):** `HistGradientBoosting` trained on rich phenological curve features achieves **`~0.945` Macro F1**.
 - **Cross-Region Spatial Transfer:** Direct zero-shot transfer drops sharply on **Mallawi (`0.570`)** due to climate, phenology timing, and crop-mix domain shift between the Delta and Middle Egypt.
@@ -212,10 +208,6 @@ Different crops exhibit distinct seasonal spectral trajectories in **NDVI** (can
 ---
 
 ## 6. Stage 2 — ΔNDMI Forecasting, Conformal Intervals & Explainability
-
-<p align="center">
-  <img src="docs/banners/rayy_ai_stage2_forecasting.jpg" alt="Rayy AI Stage 2 — Strictly Causal ΔNDMI Forecasting, 90% Conformal & Harvest Guard" width="100%" />
-</p>
 
 ### Strictly Causal Past-Only Ensemble
 We engineer **38 strictly causal features** (red-edge `NDRE`, daily moisture rates, $\Delta\text{NDMI}$ acceleration, causal running-peak phenology ratios, canopy-moisture coupling, past 12-day water balance, and gap-scaled $ET_0$) across **50,759 field-pass pairs**.
@@ -293,9 +285,28 @@ Every satellite pass is converted into an actionable 3-tier decision protected b
 
 > 🚀 **Live Deployed App:** **[https://rayy-ai.vercel.app](https://rayy-ai.vercel.app/)** — Try the [Interactive Map](https://rayy-ai.vercel.app/map), [Priority Queue](https://rayy-ai.vercel.app/queue), [Water & Fuel Calculator](https://rayy-ai.vercel.app/calculator), and [WhatsApp Alerts](https://rayy-ai.vercel.app/alerts).
 
-<p align="center">
-  <img src="docs/banners/rayy_ai_web_platform.jpg" alt="Rayy AI Full-Stack Web Platform & API" width="100%" />
-</p>
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/01_landing.png" alt="Rayy AI Landing Page" />
+      <p align="center"><em>Landing Page — Live Egypt Telemetry & Region Quick-Jump (AR/EN + Farmer/Engineer Modes)</em></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/02_stress_map.png" alt="Rayy AI Satellite Stress Map & Field Intelligence Drawer" />
+      <p align="center"><em>Satellite Stress Map + Field Intelligence Drawer (Decision, TreeSHAP Drivers & FEDA Feedback)</em></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/screenshots/03_priority_queue.png" alt="Rayy AI Irrigation Priority Queue" />
+      <p align="center"><em>Agronomist Priority Queue — Ranked Urgent Fields, CSV/Excel Export & 1-Click WhatsApp Alerts</em></p>
+    </td>
+    <td width="50%">
+      <img src="docs/screenshots/04_calculator.png" alt="Rayy AI Irrigation & Water Savings Calculator" />
+      <p align="center"><em>FAO-56 Irrigation & Water Savings Calculator — Flood vs. Sprinkler vs. Drip (Feddan & EGP)</em></p>
+    </td>
+  </tr>
+</table>
 
 ### Platform Pages & User Experience
 - **Animated Brand Splash & Role Onboarding:** 60fps vector motion-graphics logo reveal followed by **Farmer Mode** vs. **Agronomist Pro Mode** selection (with distinct role watermarks and tailored views).
