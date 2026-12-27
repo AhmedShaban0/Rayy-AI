@@ -83,7 +83,11 @@ Agriculture consumes over **80% of Egypt's freshwater resources**, yet most smal
 ## 3. End-to-End ML Pipeline & How Prediction Works
 
 <p align="center">
-  <img src="docs/banners/rayy_ai_ml_pipeline.jpg" alt="Rayy AI End-to-End ML Pipeline" width="100%" />
+  <img src="docs/banners/rayy_ai_ml_pipeline.jpg" alt="Rayy AI End-to-End ML Pipeline Overview" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/banners/rayy_ai_ml_pipeline_blueprint.png" alt="Rayy AI Machine Learning Pipeline Technical Blueprint" width="100%" />
 </p>
 
 ### Step-by-Step Pipeline Walkthrough
@@ -99,35 +103,6 @@ Agriculture consumes over **80% of Egypt's freshwater resources**, yet most smal
    - Runs a weighted boosting ensemble (`0.45 LGBM-L1 + 0.35 LGBM-L2 + 0.20 HistGB-L1`) alongside a dedicated sharp-drying (`ΔNDMI < -0.10`) `LGBMClassifier` (`F1 0.690`).
 4. **Stage 3 · Uncertainty, Safety & Decision Platform (`api/` + `web/`):**
    - Wraps every forecast in region-calibrated **90% Split Conformal prediction intervals**, filters harvest senescence via the **Causal Harvest Guard**, computes **Exact TreeSHAP** drivers, and translates outputs into **FAO-56 pump hours, water/diesel savings, and Arabic/English WhatsApp alerts** on **[rayy-ai.vercel.app](https://rayy-ai.vercel.app/)**.
-
-```mermaid
-flowchart LR
-    subgraph S0["Stage 0 · Satellite & Weather Ingestion"]
-        S2["Sentinel-2 L2A<br/>NDVI · NDRE · NDMI · MSI"]
-        WP["FAO WaPOR<br/>Crop Labels & Polygons"]
-        WX["Open-Meteo API<br/>Past 12d + Live 7d Weather"]
-    end
-
-    subgraph S1["Stage 1 · Crop Classification"]
-        FE["Phenology & Curve Features<br/>features_2024.csv"]
-        CLF["HistGradientBoosting<br/>Macro F1 ~0.945"]
-        FEDA["Shift-Aware FEDA<br/>MLL +30.4% · SGZ 90.4%"]
-    end
-
-    subgraph S2P["Stage 2 · ΔNDMI Forecasting & Safety"]
-        PAIRS["50,759 Causal Pairs<br/>38 Past-Only Features"]
-        ENS["Past-Only Ensemble<br/>LGBM-L1/L2 + HistGB + Event Clf"]
-        UNC["90% Split Conformal<br/>Causal Harvest Guard<br/>Days-to-Thirst + TreeSHAP"]
-    end
-
-    subgraph APP["Stage 3 · Rayy AI Full-Stack Platform"]
-        API["FastAPI Backend<br/>api/main.py"]
-        WEB["React + Vite + Leaflet UI<br/>Farmer Mode & Engineer Pro<br/>WhatsApp & Cost Calculator"]
-    end
-
-    S2 & WP & WX --> FE --> CLF --> FEDA
-    S2 & WX & CLF --> PAIRS --> ENS --> UNC --> API --> WEB
-```
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the stage-by-stage file map and [DESIGN.md](DESIGN.md) for the official Rayy AI brand design system.
 
@@ -287,6 +262,12 @@ Every satellite pass is converted into an actionable 3-tier decision protected b
 
 <p align="center">
   <img src="docs/banners/rayy_ai_platform_summary.png" alt="Rayy AI Web Platform at a Glance" width="100%" />
+</p>
+
+### From Model to Production — System & API Architecture
+
+<p align="center">
+  <img src="docs/banners/rayy_ai_model_to_production.png" alt="Rayy AI From Model to Production Architecture" width="100%" />
 </p>
 
 ### Live Platform Screenshots
